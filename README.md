@@ -1,17 +1,40 @@
-# minima_app
+# Mínima
 
-A new Flutter project.
+Aplicación móvil *local-first* para gestionar **tareas, hábitos, proyectos y estudios** desde una sola interfaz oscura, rápida y sin fricción.
 
-## Getting Started
+Diseñada combinando la captura ágil de Google Tasks, el seguimiento de hábitos de HabitNow y la organización modular por proyectos de Notion, eliminando la latencia en la nube y el consumo en segundo plano.
 
-This project is a starting point for a Flutter application.
+![Concepto de logo de Mínima](docs/assets/Idea_logo.png)
 
-A few resources to get you started if this is your first Flutter project:
+## Interfaz y pantallas principales
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+![Mockup de las 3 pantallas principales de Mínima](docs/assets/Mockup_minima.png)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+1. **Hoy:** Centro de ejecución diaria con racha de disciplina, hábitos tocables en un gesto con iconos SVG propios y tareas priorizadas del `10` (Clave) al `1` (Leve).
+2. **Áreas:** Cuatro módulos independientes (*Estudios*, *Proyectos*, *Hábitos* y *Tareas*). Estudios y Proyectos integran tablero **Kanban** (*Por hacer · En proceso · Finalizado*) con cálculo automático de avance y exportación a Markdown; Hábitos incluye mini gráficos de rendimiento por hábito; Tareas ofrece gestión global con descripciones completas.
+3. **Planificar:** Agenda navegable hacia días pasados y futuros con desglose diario de carga, hábitos y tareas priorizadas.
+
+## Decisiones técnicas clave
+
+- **Arquitectura *Local-First* (Flutter + SQLite/Drift):** Compilación nativa ARM64 para arranque inmediato y uso 100 % offline, preparada para adaptarse en el futuro a escritorio (Windows).
+- **Notificaciones con 0 MB en segundo plano:** Recordatorio matutino configurable y alerta automática 2 horas antes en tareas Clave (nivel 10) delegados directamente a `AlarmManager` de Android mediante `flutter_local_notifications`, sin servicios residentes en RAM.
+- **Portabilidad total e integración con agentes IA:**
+  - Exportación/importación completa de la base de datos en `.json` versionado para cambiar de dispositivo sin perder datos.
+  - Exportación individual en `.md` por cada Estudio o Proyecto (estado Kanban, prioridades y descripciones) lista para continuar el trabajo junto a un agente de desarrollo.
+
+## Hoja de ruta
+
+- [x] Estructura base del proyecto, identidad visual y especificaciones (`AGENTS.md`)
+- [ ] **Fase 1:** Capa de datos SQLite (`Drift`), motor de rachas y tests unitarios
+- [ ] **Fase 2:** Tema oscuro (`#0F0F0F` / `#5DD62C`), set propio de iconos SVG y logo nativo
+- [ ] **Fase 3:** Pantallas `Hoy`, `Áreas` (con Kanban y gráficos de hábitos) y `Planificar`
+- [ ] **Fase 4:** Notificaciones nativas exactas y exportadores (`.json` y `.md`)
+- [ ] **Fase 5:** Optimización de APK (`split-per-abi`, R8) y validación en dispositivo real
+- [ ] **Fase 6:** Layout adaptativo para Windows (`NavigationRail` y Kanban en columnas paralelas)
+
+## Ejecución en local
+
+```bash
+flutter pub get
+flutter test
+flutter run
