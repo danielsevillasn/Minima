@@ -1,0 +1,135 @@
+import 'package:drift/drift.dart';
+
+import '../database/app_database.dart';
+import '../database/converters.dart';
+
+class TaskRepository {
+  TaskRepository(this._db);
+
+  final AppDatabase _db;
+
+  Future<int> create(TasksCompanion entry) {
+    if (entry.importance.present) {
+      RangeError.checkValueInInterval(entry.importance.value, 1, 10, 'importance');
+    }
+    return _db.into(_db.tasks).insert(entry);
+  }
+
+  Future<Task?> getById(int id) =>
+      (_db.select(_db.tasks)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<List<Task>> getForDate(DateTime date) => _queryForDate(date).get();
+
+  Stream<List<Task>> watchForDate(DateTime date) => _queryForDate(date).watch();
+
+  Future<List<Task>> getByContainer(int containerId) =>
+      _queryAll(containerId: containerId).get();
+
+  Stream<List<Task>> watchByContainer(int containerId) =>
+      _queryAll(containerId: containerId).watch();
+
+  Future<List<Task>> getAll({
+    int? containerId,
+    int? importance,
+    KanbanStatus? status,
+  }) => _queryAll(
+    containerId: containerId,
+    importance: importance,
+    status: status,
+  ).get();
+
+  Stream<List<Task>> watchAll({
+    int? containerId,
+    int? importance,
+    KanbanStatus? status,
+  }) => _queryAll(
+    containerId: containerId,
+    importance: importance,
+    status: status,
+  ).watch();
+
+  Future<List<Task>> getInDateRange(DateTime start, DateTime end) {
+    final from = formatDateOnly(start);
+    final to = formatDateOnly(end);
+    return (_db.select(_db.tasks)
+          ..where(
+            (t) =>
+                t.scheduledDate.isBiggerOrEqualValue(from) &
+                t.scheduledDate.isSmallerOrEqualValue(to),
+          )
+          ..orderBy(_priorityOrder))
+        .get();
+  }
+
+  Future<bool> update(TasksCompanion entry) {
+    assert(entry.id.present, 'Task id is required for update');
+    if (entry.importance.present) {
+      RangeError.checkValueInInterval(entry.importance.value, 1, 10, 'importance');
+    }
+    return (_db.update(_db.tasks)..where((t) => t.id.equals(entry.id.value)))
+        .write(entry)
+        .then((rows) => rows > 0);
+  }
+
+  Future<bool> updateKanbanStatus(
+    int id,
+    KanbanStatus status, {
+    DateTime? now,
+  }) {
+    final completedAt = status == KanbanStatus.done
+        ? (now ?? DateTime.now())
+        : null;
+    return (_db.update(_db.tasks)..where((t) => t.id.equals(id)))
+        .write(
+          TasksCompanion(
+            kanbanStatus: Value(status),
+            completedAt: Value(completedAt),
+          ),
+        )
+        .then((rows) => rows > 0);
+  }
+
+  Future<bool> setCompleted(int id, {required bool completed, DateTime? now}) =>
+      updateKanbanStatus(
+        id,
+        completed ? KanbanStatus.done : KanbanStatus.todo,
+        now: now,
+      );
+
+  Future<int> delete(int id) =>
+      (_db.delete(_db.tasks)..where((t) => t.id.equals(id))).go();
+
+  SimpleSelectStatement<$TasksTable, Task> _queryForDate(DateTime date) {
+    final day = formatDateOnly(date);
+    return _db.select(_db.tasks)
+      ..where((t) => t.scheduledDate.equals(day))
+      ..orderBy(_priorityOrder);
+  }
+
+  SimpleSelectStatement<$TasksTable, Task> _queryAll({
+    int? containerId,
+    int? importance,
+    KanbanStatus? status,
+  }) {
+    final query = _db.select(_db.tasks);
+    if (containerId != null) {
+      query.where((t) => t.containerId.equals(containerId));
+    }
+    if (importance != null) {
+      query.where((t) => t.importance.equals(importance));
+    }
+    if (status != null) {
+      query.where((t) => t.kanbanStatus.equalsValue(status));
+    }
+    query.orderBy(_priorityOrder);
+    return query;
+  }
+
+  // Orden obligatorio 10 -> 1; desempate por fecha límite ascendente (nulos al final) e id.
+  List<OrderingTerm Function($TasksTable)> get _priorityOrder => [
+    (t) => OrderingTerm.desc(t.importance),
+    (t) => OrderingTerm(expression: t.dueAt.isNull()),
+    (t) => OrderingTerm.asc(t.dueAt),
+    (t) => OrderingTerm.asc(t.id),
+  ];
+}
