@@ -360,18 +360,44 @@ class _ContainerFormSheetState extends State<ContainerFormSheet> {
               ),
               if (_isEditing) ...[
                 const SizedBox(height: 8),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _archived,
-                  activeThumbColor: AppColors.accent,
-                  activeTrackColor: AppColors.secondary,
-                  title: Text('Archivar', style: textTheme.bodyMedium),
-                  subtitle: Text(
-                    'Ocultar de la lista activa sin perder sus tareas',
-                    style: textTheme.bodySmall,
+                if (widget.initialContainer!.archived)
+                  OutlinedButton(
+                    key: const ValueKey('container_form_unarchive_button'),
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            await _repo.setArchived(
+                              widget.initialContainer!.id,
+                              archived: false,
+                            );
+                            if (context.mounted) Navigator.of(context).pop(true);
+                          },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.accent,
+                      side: const BorderSide(color: AppColors.secondary),
+                      minimumSize: const Size.fromHeight(44),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadii.mdAll,
+                      ),
+                    ),
+                    child: const Text(
+                      'Desarchivar',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  )
+                else
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _archived,
+                    activeThumbColor: AppColors.accent,
+                    activeTrackColor: AppColors.secondary,
+                    title: Text('Archivar', style: textTheme.bodyMedium),
+                    subtitle: Text(
+                      'Ocultar de la lista activa sin perder sus tareas',
+                      style: textTheme.bodySmall,
+                    ),
+                    onChanged: (v) => setState(() => _archived = v),
                   ),
-                  onChanged: (v) => setState(() => _archived = v),
-                ),
               ],
               const SizedBox(height: 16),
               FilledButton(

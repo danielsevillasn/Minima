@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/date_formatters.dart';
 import '../../widgets/app_icons.dart';
 import '../../widgets/habit_carousel_card.dart';
+import '../../widgets/habit_timer_sheet.dart';
 import '../../widgets/task_tile.dart';
 
 class PlanScreen extends StatefulWidget {
@@ -283,10 +284,10 @@ class _PlanScreenState extends State<PlanScreen> {
                         StreamBuilder<List<HabitLog>>(
                           stream: _logsStream,
                           builder: (context, logsSnap) {
-                            final countsByHabit = {
+                            final logsByHabit = {
                               for (final log
                                   in logsSnap.data ?? const <HabitLog>[])
-                                log.habitId: log.completedCount,
+                                log.habitId: log,
                             };
                             return SizedBox(
                               height: 92,
@@ -297,16 +298,32 @@ class _PlanScreenState extends State<PlanScreen> {
                                     const SizedBox(width: 8),
                                 itemBuilder: (context, index) {
                                   final habit = scheduledHabits[index];
-                                  final count = countsByHabit[habit.id] ?? 0;
+                                  final log = logsByHabit[habit.id];
+                                  final count = log?.completedCount ?? 0;
+                                  final elapsed = log?.elapsedSeconds ?? 0;
                                   return HabitCarouselCard(
                                     habit: habit,
                                     completedCount: count,
-                                    onTap: () => toggleOrIncrementHabit(
-                                      _habitRepo,
-                                      habit: habit,
-                                      date: selected,
-                                      currentCount: count,
-                                    ),
+                                    elapsedSeconds: elapsed,
+                                    onTap: () {
+                                      if (habit.trackingMode ==
+                                          HabitTrackingMode.timer) {
+                                        showHabitTimerSheet(
+                                          context,
+                                          database: widget.database,
+                                          habit: habit,
+                                          date: selected,
+                                          nowProvider: widget.nowProvider,
+                                        );
+                                      } else {
+                                        toggleOrIncrementHabit(
+                                          _habitRepo,
+                                          habit: habit,
+                                          date: selected,
+                                          currentCount: count,
+                                        );
+                                      }
+                                    },
                                   );
                                 },
                               ),

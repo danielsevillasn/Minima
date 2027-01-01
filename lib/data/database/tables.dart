@@ -48,7 +48,10 @@ class Habits extends Table {
   TextColumn get iconKey => text().withDefault(const Constant('check'))();
   // Bit 0 = lunes .. bit 6 = domingo; 127 equivale a todos los días.
   IntColumn get frequencyMask => integer().withDefault(const Constant(127))();
+  // En modo `count`: repeticiones diarias. En modo `timer`: minutos mínimos.
   IntColumn get targetCount => integer().withDefault(const Constant(1))();
+  TextColumn get trackingMode =>
+      textEnum<HabitTrackingMode>().withDefault(const Constant('count'))();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
@@ -68,6 +71,7 @@ class HabitLogs extends Table {
   )();
   TextColumn get logDate => text().map(const DateOnlyConverter())();
   IntColumn get completedCount => integer().withDefault(const Constant(0))();
+  IntColumn get elapsedSeconds => integer().withDefault(const Constant(0))();
 
   @override
   List<Set<Column>> get uniqueKeys => [
@@ -77,6 +81,7 @@ class HabitLogs extends Table {
   @override
   List<String> get customConstraints => [
     'CHECK (completed_count >= 0)',
+    'CHECK (elapsed_seconds >= 0)',
   ];
 }
 
@@ -89,6 +94,8 @@ class AppSettings extends Table {
   IntColumn get morningReminderHour => integer().withDefault(const Constant(8))();
   IntColumn get morningReminderMinute => integer().withDefault(const Constant(0))();
   RealColumn get streakThreshold => real().withDefault(const Constant(0.8))();
+  IntColumn get activeTimerHabitId => integer().nullable()();
+  DateTimeColumn get activeTimerStartedAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

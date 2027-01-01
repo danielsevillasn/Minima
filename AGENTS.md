@@ -37,8 +37,8 @@ Barra inferior fija con **3 pestañas** (`Hoy`, `Áreas`, `Planificar`).
 - **Preparación para escritorio:** Centralizar la navegación en un *shell* adaptable para sustituir en el futuro la barra inferior por `NavigationRail` cuando `width >= 800`.
 
 ### 1) Hoy
-- Cabecera con logo de Mínima y **racha de disciplina** (un día suma racha si se completa `>= 80 %` de los hábitos diarios programados y el `100 %` de las tareas nivel `10` de ese día; si no hay nivel `10`, bastan los hábitos).
-- Carrusel horizontal compacto de hábitos del día con SVGs tocables en 1 toque.
+- Cabecera con logo de Mínima y **racha de disciplina** interactiva (al tocar abre detalle de racha actual, mejor racha, margen de gracia `0..2` e historial visual de 30 días). Un día cumple si se completa `>= 80 %` de los hábitos diarios programados y el `100 %` de las tareas nivel `10` de ese día (si no hay nivel `10`, bastan los hábitos). Tolerancia: 1 o 2 días fallados consecutivos no suman ni rompen la racha; solo se reinicia a `0` al acumular **más de 2 días consecutivos fallados** (`>= 3`). Los días sin hábitos ni tareas clave no penalizan.
+- Carrusel horizontal compacto de hábitos del día con SVGs tocables en 1 toque (o abriendo cronómetro modal sin procesos en segundo plano para hábitos `timer`).
 - Lista de tareas del día ordenadas `10 → 1`. Cada casilla es compacta en 2 líneas: check + SVG | título + línea resumida (`Área · Hora · Lím. Fecha`) | insignia `1–10`.
 
 ### 2) Áreas (4 módulos independientes)
@@ -52,12 +52,12 @@ Barra inferior fija con **3 pestañas** (`Hoy`, `Áreas`, `Planificar`).
 - Desglose diario completo: resumen de carga, hábitos programados y tareas del día ordenadas `10 → 1`.
 - El botón `+` preselecciona automáticamente la fecha que se está consultando.
 
-## 5. Modelo de datos (`Drift` / SQLite)
+## 5. Modelo de datos (`Drift` / SQLite, `schemaVersion = 2`)
 - `containers`: `id`, `name`, `type` (`study` | `project`), `icon_key`, `phase_or_term`, `target_date`, `notes_md`, `archived`, `created_at`.
 - `tasks`: `id`, `title`, `description`, `importance` (`1..10`), `kanban_status` (`todo` | `in_progress` | `done`), `scheduled_date`, `due_at`, `container_id` (nullable FK), `icon_key`, `completed_at`, `created_at`.
-- `habits`: `id`, `title`, `icon_key`, `frequency_mask`, `target_count`, `active`, `created_at`.
-- `habit_logs`: `id`, `habit_id` (FK), `log_date`, `completed_count`.
-- `app_settings`: `morning_reminder_enabled`, `morning_reminder_hour`, `morning_reminder_minute`, `streak_threshold`.
+- `habits`: `id`, `title`, `icon_key`, `frequency_mask`, `target_count` (repeticiones en `count`, minutos mínimos en `timer`), `tracking_mode` (`count` | `timer`), `active`, `created_at`.
+- `habit_logs`: `id`, `habit_id` (FK), `log_date`, `completed_count`, `elapsed_seconds`.
+- `app_settings`: `morning_reminder_enabled`, `morning_reminder_hour`, `morning_reminder_minute`, `streak_threshold`, `active_timer_habit_id`, `active_timer_started_at`.
 
 ## 6. Notificaciones y exportadores
 - **Notificaciones Android:** Permisos `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` y `RECEIVE_BOOT_COMPLETED`.

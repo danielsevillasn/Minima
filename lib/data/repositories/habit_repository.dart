@@ -85,6 +85,51 @@ class HabitRepository {
     });
   }
 
+  Future<void> setElapsedSeconds({
+    required int habitId,
+    required DateTime date,
+    required int elapsedSeconds,
+  }) {
+    if (elapsedSeconds < 0) {
+      throw RangeError.value(elapsedSeconds, 'elapsedSeconds', 'Must be >= 0');
+    }
+    return _db.into(_db.habitLogs).insert(
+      HabitLogsCompanion.insert(
+        habitId: habitId,
+        logDate: normalizeDate(date),
+        elapsedSeconds: Value(elapsedSeconds),
+      ),
+      onConflict: DoUpdate(
+        (_) => HabitLogsCompanion(elapsedSeconds: Value(elapsedSeconds)),
+        target: [_db.habitLogs.habitId, _db.habitLogs.logDate],
+      ),
+    );
+  }
+
+  Future<int> addElapsedSeconds({
+    required int habitId,
+    required DateTime date,
+    required int deltaSeconds,
+  }) {
+    final day = formatDateOnly(date);
+    return _db.transaction(() async {
+      final existing =
+          await (_db.select(_db.habitLogs)
+                ..where(
+                  (l) => l.habitId.equals(habitId) & l.logDate.equals(day),
+                ))
+              .getSingleOrNull();
+      final next = (existing?.elapsedSeconds ?? 0) + deltaSeconds;
+      final clamped = next < 0 ? 0 : next;
+      await setElapsedSeconds(
+        habitId: habitId,
+        date: date,
+        elapsedSeconds: clamped,
+      );
+      return clamped;
+    });
+  }
+
   Future<List<HabitLog>> getLogsForDate(DateTime date) =>
       _queryLogsForDate(date).get();
 

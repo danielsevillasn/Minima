@@ -16,7 +16,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -26,6 +26,14 @@ class AppDatabase extends _$AppDatabase {
         const AppSettingsCompanion(id: Value(1)),
         mode: InsertMode.insertOrIgnore,
       );
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(habits, habits.trackingMode);
+        await m.addColumn(habitLogs, habitLogs.elapsedSeconds);
+        await m.addColumn(appSettings, appSettings.activeTimerHabitId);
+        await m.addColumn(appSettings, appSettings.activeTimerStartedAt);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

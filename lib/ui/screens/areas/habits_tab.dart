@@ -7,6 +7,7 @@ import '../../../theme/app_theme.dart';
 import '../../../utils/date_formatters.dart';
 import '../../../widgets/app_icons.dart';
 import '../../../widgets/habit_form_sheet.dart';
+import '../../../widgets/habit_timer_sheet.dart';
 
 enum HabitBarState { completed, partial, missed, unscheduled }
 
@@ -21,15 +22,17 @@ class _HabitPerformance {
   const _HabitPerformance({
     required this.habit,
     required this.monthlyPercent,
+    required this.todayElapsedSeconds,
     required this.last14Days,
   });
 
   final Habit habit;
   final int monthlyPercent;
+  final int todayElapsedSeconds;
   final List<HabitBarSample> last14Days;
 }
 
-/// Módulo `Áreas -> Hábitos` con mini gráfico de 14 días y % mensual ordenable.
+/// Módulo `Áreas -> Hábitos` con mini gráfico de 14 días, % mensual y soporte cronómetro.
 class HabitsTab extends StatefulWidget {
   const HabitsTab({
     super.key,
@@ -50,7 +53,6 @@ class _HabitsTabState extends State<HabitsTab> {
   late final Stream<List<HabitLog>> _logsStream;
   late final DateTime _today;
 
-  // Por defecto: menor cumplimiento primero para detectar qué mejorar.
   bool _lowestFirst = true;
 
   @override
@@ -67,7 +69,7 @@ class _HabitsTabState extends State<HabitsTab> {
 
   _HabitPerformance _computePerformance(
     Habit habit,
-    Map<DateTime, int> countsByDay,
+    Map<DateTime, HabitLog> logsByDay,
   ) {
     var scheduled30 = 0;
     var completed30 = 0;
@@ -75,7 +77,13 @@ class _HabitsTabState extends State<HabitsTab> {
       final day = addCalendarDays(_today, offset);
       if (!isHabitScheduledOn(habit.frequencyMask, day)) continue;
       scheduled30++;
-      if ((countsByDay[day] ?? 0) >= habit.targetCount) {
+      final log = logsByDay[day];
+      if (isHabitRequirementMet(
+        mode: habit.trackingMode,
+        targetCount: habit.targetCount,
+        completedCount: log?.completedCount ?? 0,
+        elapsedSeconds: log?.elapsedSeconds ?? 0,
+      )) {
         completed30++;
       }
     }
@@ -92,16 +100,22 @@ class _HabitsTabState extends State<HabitsTab> {
         );
         continue;
       }
-      final count = countsByDay[day] ?? 0;
-      if (count >= habit.targetCount) {
+      final log = logsByDay[day];
+      final ratio = habitProgressRatio(
+        mode: habit.trackingMode,
+        targetCount: habit.targetCount,
+        completedCount: log?.completedCount ?? 0,
+        elapsedSeconds: log?.elapsedSeconds ?? 0,
+      );
+      if (ratio >= 1.0) {
         last14.add(
           const HabitBarSample(state: HabitBarState.completed, fillRatio: 1),
         );
-      } else if (count > 0) {
+      } else if (ratio > 0) {
         last14.add(
           HabitBarSample(
             state: HabitBarState.partial,
-            fillRatio: (count / habit.targetCount).clamp(0.25, 0.95),
+            fillRatio: ratio.clamp(0.25, 0.95),
           ),
         );
       } else {
@@ -114,6 +128,7 @@ class _HabitsTabState extends State<HabitsTab> {
     return _HabitPerformance(
       habit: habit,
       monthlyPercent: monthlyPercent,
+      todayElapsedSeconds: logsByDay[_today]?.elapsedSeconds ?? 0,
       last14Days: last14,
     );
   }
@@ -130,10 +145,10 @@ class _HabitsTabState extends State<HabitsTab> {
         return StreamBuilder<List<HabitLog>>(
           stream: _logsStream,
           builder: (context, logsSnap) {
-            final logsByHabit = <int, Map<DateTime, int>>{};
+            final logsByHabit = <int, Map<DateTime, HabitLog>>{};
             for (final log in logsSnap.data ?? const <HabitLog>[]) {
               (logsByHabit[log.habitId] ??= {})[normalizeDate(log.logDate)] =
-                  log.completedCount;
+                  log;
             }
 
             final performances = [
@@ -142,7 +157,6 @@ class _HabitsTabState extends State<HabitsTab> {
             ];
 
             performances.sort((a, b) {
-              // Activos primero; dentro de ellos, orden por % mensual.
               if (a.habit.active != b.habit.active) {
                 return a.habit.active ? -1 : 1;
               }
@@ -249,6 +263,17 @@ class _HabitsTabState extends State<HabitsTab> {
                         database: widget.database,
                         initialHabit: performances[i].habit,
                       ),
+                      onOpenTimer:
+                          performances[i].habit.trackingMode ==
+                              HabitTrackingMode.timer
+                          ? () => showHabitTimerSheet(
+                              context,
+                              database: widget.database,
+                              habit: performances[i].habit,
+                              date: _today,
+                              nowProvider: widget.nowProvider,
+                            )
+                          : null,
                     ),
                   ],
               ],
@@ -264,10 +289,12 @@ class _HabitPerformanceCard extends StatelessWidget {
   const _HabitPerformanceCard({
     required this.performance,
     required this.onTap,
+    this.onOpenTimer,
   });
 
   final _HabitPerformance performance;
   final VoidCallback onTap;
+  final VoidCallback? onOpenTimer;
 
   @override
   Widget build(BuildContext context) {
@@ -275,9 +302,17 @@ class _HabitPerformanceCard extends StatelessWidget {
     final pct = performance.monthlyPercent;
     final textTheme = Theme.of(context).textTheme;
     final freq = formatFrequencyMaskEs(habit.frequencyMask);
-    final subtitle = habit.targetCount > 1
-        ? '$freq · Objetivo ${habit.targetCount}/día'
-        : freq;
+    final isTimer = habit.trackingMode == HabitTrackingMode.timer;
+
+    final String subtitle;
+    if (isTimer) {
+      subtitle =
+          '$freq · Hoy ${formatTimerProgressShort(performance.todayElapsedSeconds, habit.targetCount)}';
+    } else if (habit.targetCount > 1) {
+      subtitle = '$freq · Objetivo ${habit.targetCount}/día';
+    } else {
+      subtitle = freq;
+    }
 
     return Opacity(
       opacity: habit.active ? 1.0 : 0.55,
@@ -339,6 +374,23 @@ class _HabitPerformanceCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (onOpenTimer != null) ...[
+                      const SizedBox(width: 6),
+                      IconButton(
+                        key: ValueKey('habit_open_timer_${habit.id}'),
+                        onPressed: onOpenTimer,
+                        tooltip: 'Abrir cronómetro',
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.background,
+                          side: const BorderSide(color: AppColors.secondary),
+                        ),
+                        icon: const AppIcon(
+                          AppIcons.clock,
+                          size: 18,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,

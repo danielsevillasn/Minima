@@ -122,7 +122,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
     }
   }
 
-  Future<void> _pickDueDateTime() async {
+  Future<void> _pickDueDate() async {
     final base = _dueAt ?? _scheduledDate ?? DateTime.now();
     final pickedDate = await showDatePicker(
       context: context,
@@ -132,23 +132,44 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
     );
     if (pickedDate == null || !mounted) return;
 
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: _dueAt != null
-          ? TimeOfDay.fromDateTime(_dueAt!)
-          : const TimeOfDay(hour: 18, minute: 0),
-    );
-    if (!mounted) return;
+    final existing = _dueAt;
+    // Al elegir día por primera vez, ofrece enseguida el selector de hora (23:59 por defecto si se cancela).
+    final defaultTime = existing != null
+        ? TimeOfDay.fromDateTime(existing)
+        : const TimeOfDay(hour: 23, minute: 59);
 
-    final hour = pickedTime?.hour ?? 23;
-    final minute = pickedTime?.minute ?? 59;
     setState(() {
       _dueAt = DateTime(
         pickedDate.year,
         pickedDate.month,
         pickedDate.day,
-        hour,
-        minute,
+        defaultTime.hour,
+        defaultTime.minute,
+      );
+    });
+
+    if (existing == null) {
+      await _pickDueTime();
+    }
+  }
+
+  Future<void> _pickDueTime() async {
+    final base = _dueAt ?? _scheduledDate ?? DateTime.now();
+    final initialTime = _dueAt != null
+        ? TimeOfDay.fromDateTime(_dueAt!)
+        : const TimeOfDay(hour: 23, minute: 59);
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+    );
+    if (pickedTime == null || !mounted) return;
+    setState(() {
+      _dueAt = DateTime(
+        base.year,
+        base.month,
+        base.day,
+        pickedTime.hour,
+        pickedTime.minute,
       );
     });
   }
@@ -306,35 +327,47 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
               ],
             ),
             const SizedBox(height: 14),
+            Text('FECHA PLANIFICADA', style: textTheme.labelSmall),
+            const SizedBox(height: 8),
+            _DateOptionChip(
+              key: const ValueKey('scheduled_date_chip'),
+              iconKey: AppIcons.calendar,
+              label: _scheduledDate != null
+                  ? formatShortDateEs(_scheduledDate!)
+                  : 'Sin fecha planificada',
+              active: _scheduledDate != null,
+              onTap: _pickScheduledDate,
+              onClear: _scheduledDate != null
+                  ? () => setState(() => _scheduledDate = null)
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            Text('FECHA Y HORA LÍMITE (OPCIONAL)', style: textTheme.labelSmall),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: _DateOptionChip(
-                    key: const ValueKey('scheduled_date_chip'),
+                    key: const ValueKey('due_date_chip'),
                     iconKey: AppIcons.calendar,
-                    label: _scheduledDate != null
-                        ? formatShortDateEs(_scheduledDate!)
-                        : 'Sin fecha',
-                    active: _scheduledDate != null,
-                    onTap: _pickScheduledDate,
-                    onClear: _scheduledDate != null
-                        ? () => setState(() => _scheduledDate = null)
+                    label: _dueAt != null
+                        ? formatShortDateEs(_dueAt!)
+                        : 'Fecha límite',
+                    active: _dueAt != null,
+                    onTap: _pickDueDate,
+                    onClear: _dueAt != null
+                        ? () => setState(() => _dueAt = null)
                         : null,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _DateOptionChip(
-                    key: const ValueKey('due_at_chip'),
+                    key: const ValueKey('due_time_chip'),
                     iconKey: AppIcons.clock,
-                    label: _dueAt != null
-                        ? '${formatShortDateEs(_dueAt!)} · ${formatTime24(_dueAt!)}'
-                        : 'Límite opcional',
+                    label: _dueAt != null ? formatTime24(_dueAt!) : 'Hora (23:59)',
                     active: _dueAt != null,
-                    onTap: _pickDueDateTime,
-                    onClear: _dueAt != null
-                        ? () => setState(() => _dueAt = null)
-                        : null,
+                    onTap: _pickDueTime,
                   ),
                 ),
               ],

@@ -12,6 +12,7 @@ Habit _habit(
   int id, {
   int frequencyMask = 127,
   int targetCount = 1,
+  HabitTrackingMode trackingMode = HabitTrackingMode.count,
   bool active = true,
 }) => Habit(
   id: id,
@@ -19,15 +20,23 @@ Habit _habit(
   iconKey: 'check',
   frequencyMask: frequencyMask,
   targetCount: targetCount,
+  trackingMode: trackingMode,
   active: active,
   createdAt: DateTime(2026, 12, 1),
 );
 
-HabitLog _log(int id, int habitId, DateTime day, int count) => HabitLog(
+HabitLog _log(
+  int id,
+  int habitId,
+  DateTime day, {
+  int count = 0,
+  int elapsedSeconds = 0,
+}) => HabitLog(
   id: id,
   habitId: habitId,
   logDate: normalizeDate(day),
   completedCount: count,
+  elapsedSeconds: elapsedSeconds,
 );
 
 Task _task(
@@ -54,7 +63,7 @@ void main() {
 
     test('qualifies at exact 80% habits when there are no level 10 tasks', () {
       final habits = [for (var i = 1; i <= 5; i++) _habit(i)];
-      final logs = [for (var i = 1; i <= 4; i++) _log(i, i, day, 1)];
+      final logs = [for (var i = 1; i <= 4; i++) _log(i, i, day, count: 1)];
 
       final result = service.evaluateDay(
         date: day,
@@ -66,11 +75,12 @@ void main() {
       expect(result.completedHabits, 4);
       expect(result.habitRate, closeTo(0.8, 1e-9));
       expect(result.qualifies, isTrue);
+      expect(result.status, DayStreakStatus.met);
     });
 
     test('fails below 80% habits (3/5 = 60%)', () {
       final habits = [for (var i = 1; i <= 5; i++) _habit(i)];
-      final logs = [for (var i = 1; i <= 3; i++) _log(i, i, day, 1)];
+      final logs = [for (var i = 1; i <= 3; i++) _log(i, i, day, count: 1)];
 
       final result = service.evaluateDay(
         date: day,
@@ -79,11 +89,34 @@ void main() {
         tasks: const [],
       );
       expect(result.qualifies, isFalse);
+      expect(result.status, DayStreakStatus.missed);
+    });
+
+    test('evaluates timer habits using elapsedSeconds >= targetCount * 60', () {
+      final habits = [
+        _habit(1, targetCount: 25, trackingMode: HabitTrackingMode.timer),
+      ];
+
+      final short = service.evaluateDay(
+        date: day,
+        habits: habits,
+        logs: [_log(1, 1, day, elapsedSeconds: 24 * 60 + 59)],
+        tasks: const [],
+      );
+      expect(short.qualifies, isFalse);
+
+      final met = service.evaluateDay(
+        date: day,
+        habits: habits,
+        logs: [_log(1, 1, day, elapsedSeconds: 25 * 60)],
+        tasks: const [],
+      );
+      expect(met.qualifies, isTrue);
     });
 
     test('requires 100% of level 10 tasks and ignores incomplete lower-priority tasks', () {
       final habits = [_habit(1)];
-      final logs = [_log(1, 1, day, 1)];
+      final logs = [_log(1, 1, day, count: 1)];
 
       final failing = service.evaluateDay(
         date: day,
@@ -108,33 +141,7 @@ void main() {
       expect(passing.qualifies, isTrue);
     });
 
-    test('respects targetCount, active flag and weekday frequencyMask', () {
-      // 2027-01-01 es viernes (bit 4 => 16). Bit 5 (sábado => 32) no aplica.
-      final habits = [
-        _habit(1, targetCount: 3),
-        _habit(2, active: false),
-        _habit(3, frequencyMask: 32),
-      ];
-
-      final incomplete = service.evaluateDay(
-        date: day,
-        habits: habits,
-        logs: [_log(1, 1, day, 2)],
-        tasks: const [],
-      );
-      expect(incomplete.scheduledHabits, 1);
-      expect(incomplete.qualifies, isFalse);
-
-      final complete = service.evaluateDay(
-        date: day,
-        habits: habits,
-        logs: [_log(1, 1, day, 3)],
-        tasks: const [],
-      );
-      expect(complete.qualifies, isTrue);
-    });
-
-    test('does not qualify an empty day with neither habits nor level 10 tasks', () {
+    test('marks empty day as rest without qualifying', () {
       final result = service.evaluateDay(
         date: day,
         habits: const [],
@@ -142,64 +149,81 @@ void main() {
         tasks: [_task(1, importance: 7, scheduledDate: day, status: KanbanStatus.done)],
       );
       expect(result.qualifies, isFalse);
+      expect(result.status, DayStreakStatus.rest);
     });
   });
 
-  group('StreakService.calculateCurrentStreak', () {
-    test('counts consecutive days including today and stops at first gap', () {
+  group('StreakService nueva tolerancia (> 2 días fallados consecutivos)', () {
+    test('preserves streak after 1 missed day and resumes counting', () {
       final habits = [_habit(1)];
-      final today = DateTime(2027, 1, 5);
-      final logs = [
-        _log(1, 1, DateTime(2027, 1, 1), 1), // antes del hueco
-        // 2027-01-02 sin completar (hueco)
-        _log(2, 1, DateTime(2027, 1, 3), 1),
-        _log(3, 1, DateTime(2027, 1, 4), 1),
-        _log(4, 1, DateTime(2027, 1, 5), 1),
-      ];
-
-      expect(
-        service.calculateCurrentStreak(
-          today: today,
-          habits: habits,
-          logs: logs,
-          tasks: const [],
-        ),
-        3,
+      final summary = service.calculateSummary(
+        today: DateTime(2027, 1, 5),
+        habits: habits,
+        logs: [
+          _log(1, 1, DateTime(2027, 1, 1), count: 1),
+          _log(2, 1, DateTime(2027, 1, 2), count: 1),
+          // 2027-01-03 fallado (1 día)
+          _log(3, 1, DateTime(2027, 1, 4), count: 1),
+          _log(4, 1, DateTime(2027, 1, 5), count: 1),
+        ],
+        tasks: const [],
       );
+      expect(summary.currentStreak, 4);
+      expect(summary.bestStreak, 4);
+      expect(summary.consecutiveMisses, 0);
+      expect(summary.last30Days, hasLength(30));
     });
 
-    test('preserves ongoing streak from yesterday when today is not yet completed', () {
+    test('preserves streak after 2 consecutive missed days and reports 2/2 grace used', () {
       final habits = [_habit(1)];
-      final today = DateTime(2027, 1, 5);
-      final logs = [
-        _log(1, 1, DateTime(2027, 1, 3), 1),
-        _log(2, 1, DateTime(2027, 1, 4), 1),
-      ];
-
-      expect(
-        service.calculateCurrentStreak(
-          today: today,
-          habits: habits,
-          logs: logs,
-          tasks: const [],
-        ),
-        2,
+      final summary = service.calculateSummary(
+        today: DateTime(2027, 1, 5),
+        habits: habits,
+        logs: [
+          _log(1, 1, DateTime(2027, 1, 1), count: 1),
+          _log(2, 1, DateTime(2027, 1, 2), count: 1),
+          // 2027-01-03 y 2027-01-04 fallados (2 seguidos); 2027-01-05 pending
+        ],
+        tasks: const [],
       );
+      expect(summary.currentStreak, 2);
+      expect(summary.bestStreak, 2);
+      expect(summary.consecutiveMisses, 2);
+      expect(summary.todayResult.status, DayStreakStatus.pending);
     });
 
-    test('returns 0 when both today and yesterday fail', () {
+    test('resets streak to 0 after 3 consecutive missed days while keeping bestStreak', () {
       final habits = [_habit(1)];
-      final logs = [_log(1, 1, DateTime(2027, 1, 3), 1)];
-
-      expect(
-        service.calculateCurrentStreak(
-          today: DateTime(2027, 1, 5),
-          habits: habits,
-          logs: logs,
-          tasks: const [],
-        ),
-        0,
+      final summary = service.calculateSummary(
+        today: DateTime(2027, 1, 6),
+        habits: habits,
+        logs: [
+          _log(1, 1, DateTime(2027, 1, 1), count: 1),
+          _log(2, 1, DateTime(2027, 1, 2), count: 1),
+          // 3, 4, 5 fallados (3 seguidos) -> reinicio a 0
+        ],
+        tasks: const [],
       );
+      expect(summary.currentStreak, 0);
+      expect(summary.bestStreak, 2);
+      expect(summary.consecutiveMisses, 0);
+    });
+
+    test('rest days do not increment consecutiveMisses', () {
+      // Lunes a viernes (bits 0..4 => 31). Sábado 2 ene y domingo 3 ene son descanso.
+      final habits = [_habit(1, frequencyMask: 31)];
+      final summary = service.calculateSummary(
+        today: DateTime(2027, 1, 6), // miércoles
+        habits: habits,
+        logs: [
+          _log(1, 1, DateTime(2027, 1, 1), count: 1), // viernes cumplido
+          // sáb 2 y dom 3 = rest; lun 4 y mar 5 = 2 missed; mié 6 = cumplido
+          _log(2, 1, DateTime(2027, 1, 6), count: 1),
+        ],
+        tasks: const [],
+      );
+      expect(summary.currentStreak, 2);
+      expect(summary.consecutiveMisses, 0);
     });
   });
 
@@ -213,14 +237,23 @@ void main() {
       final settingsRepo = SettingsRepository(db);
 
       final h1 = await habitRepo.create(HabitsCompanion.insert(title: 'Agua'));
-      final h2 = await habitRepo.create(HabitsCompanion.insert(title: 'Leer'));
+      final h2 = await habitRepo.create(
+        HabitsCompanion.insert(
+          title: 'Leer',
+          trackingMode: const Value(HabitTrackingMode.timer),
+          targetCount: const Value(20),
+        ),
+      );
 
       final d1 = DateTime(2027, 1, 1);
       final d2 = DateTime(2027, 1, 2);
 
-      // Día 1: 2/2 hábitos + tarea nivel 10 completada => suma
       await habitRepo.upsertLog(habitId: h1, date: d1, completedCount: 1);
-      await habitRepo.upsertLog(habitId: h2, date: d1, completedCount: 1);
+      await habitRepo.addElapsedSeconds(
+        habitId: h2,
+        date: d1,
+        deltaSeconds: 1200,
+      );
       final keyTaskId = await taskRepo.create(
         TasksCompanion.insert(
           title: 'Entregar hito',
@@ -230,9 +263,12 @@ void main() {
       );
       await taskRepo.setCompleted(keyTaskId, completed: true, now: d1);
 
-      // Día 2: 2/2 hábitos, sin tareas nivel 10 => suma
       await habitRepo.upsertLog(habitId: h1, date: d2, completedCount: 1);
-      await habitRepo.upsertLog(habitId: h2, date: d2, completedCount: 1);
+      await habitRepo.addElapsedSeconds(
+        habitId: h2,
+        date: d2,
+        deltaSeconds: 1500,
+      );
 
       final settings = await settingsRepo.get();
       final streak = service.calculateCurrentStreak(

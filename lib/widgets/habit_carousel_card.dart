@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/database/app_database.dart';
+import '../data/database/converters.dart';
 import '../data/repositories/habit_repository.dart';
 import '../theme/app_theme.dart';
 import 'app_icons.dart';
+import 'habit_timer_sheet.dart';
 
 /// Tarjeta compacta de hábito tocable en 1 gesto para `Hoy` y `Planificar`.
 class HabitCarouselCard extends StatelessWidget {
@@ -12,21 +14,41 @@ class HabitCarouselCard extends StatelessWidget {
     required this.habit,
     required this.completedCount,
     required this.onTap,
+    this.elapsedSeconds = 0,
+    this.isTimerRunning = false,
   });
 
   final Habit habit;
   final int completedCount;
+  final int elapsedSeconds;
+  final bool isTimerRunning;
   final VoidCallback onTap;
 
-  bool get _isCompleted => completedCount >= habit.targetCount;
+  bool get _isTimer => habit.trackingMode == HabitTrackingMode.timer;
+
+  bool get _isCompleted => isHabitRequirementMet(
+    mode: habit.trackingMode,
+    targetCount: habit.targetCount,
+    completedCount: completedCount,
+    elapsedSeconds: elapsedSeconds,
+  );
 
   @override
   Widget build(BuildContext context) {
     final completed = _isCompleted;
-    final partial = !completed && completedCount > 0;
-    final progressLabel = habit.targetCount > 1
-        ? '$completedCount/${habit.targetCount}'
-        : (completed ? 'Listo' : 'Pendiente');
+    final partial =
+        !completed && (_isTimer ? elapsedSeconds > 0 : completedCount > 0);
+
+    final String progressLabel;
+    if (_isTimer) {
+      progressLabel = isTimerRunning
+          ? 'En curso'
+          : formatTimerProgressShort(elapsedSeconds, habit.targetCount);
+    } else if (habit.targetCount > 1) {
+      progressLabel = '$completedCount/${habit.targetCount}';
+    } else {
+      progressLabel = completed ? 'Listo' : 'Pendiente';
+    }
 
     return Semantics(
       button: true,
@@ -37,10 +59,10 @@ class HabitCarouselCard extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: AppRadii.mdAll,
           side: BorderSide(
-            color: completed
+            color: completed || isTimerRunning
                 ? AppColors.accent
                 : (partial ? AppColors.secondary : AppColors.borderSubtle),
-            width: completed ? 1.4 : 1,
+            width: completed || isTimerRunning ? 1.4 : 1,
           ),
         ),
         child: InkWell(
@@ -48,7 +70,7 @@ class HabitCarouselCard extends StatelessWidget {
           borderRadius: AppRadii.mdAll,
           onTap: onTap,
           child: SizedBox(
-            width: 88,
+            width: 92,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               child: Column(
@@ -57,7 +79,9 @@ class HabitCarouselCard extends StatelessWidget {
                   AppIcon(
                     habit.iconKey,
                     size: 22,
-                    color: completed ? AppColors.accent : AppColors.textPrimary,
+                    color: completed || isTimerRunning
+                        ? AppColors.accent
+                        : AppColors.textPrimary,
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -77,7 +101,7 @@ class HabitCarouselCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: completed || partial
+                      color: completed || partial || isTimerRunning
                           ? AppColors.accent
                           : AppColors.textMuted,
                       fontSize: 10,
@@ -94,7 +118,7 @@ class HabitCarouselCard extends StatelessWidget {
   }
 }
 
-/// Alterna o incrementa en 1 toque el registro diario de un hábito.
+/// Alterna o incrementa en 1 toque el registro diario de un hábito contador.
 Future<void> toggleOrIncrementHabit(
   HabitRepository repo, {
   required Habit habit,

@@ -12,18 +12,24 @@ import '../../theme/app_theme.dart';
 import '../../utils/date_formatters.dart';
 import '../../widgets/app_icons.dart';
 import '../../widgets/habit_carousel_card.dart';
+import '../../widgets/habit_timer_sheet.dart';
 import '../../widgets/minima_logo.dart';
+import '../../widgets/streak_detail_sheet.dart';
 import '../../widgets/streak_indicator.dart';
 import '../../widgets/task_tile.dart';
 
 class _DisciplineSnapshot {
   const _DisciplineSnapshot({
-    required this.streakDays,
+    required this.summary,
+    required this.threshold,
     this.todayHabitPercent,
+    this.activeTimerHabitId,
   });
 
-  final int streakDays;
+  final StreakSummary summary;
+  final double threshold;
   final int? todayHabitPercent;
+  final int? activeTimerHabitId;
 }
 
 class TodayScreen extends StatefulWidget {
@@ -57,6 +63,7 @@ class _TodayScreenState extends State<TodayScreen> {
   late Stream<List<HabitLog>> _logsStream;
   late Stream<List<Task>> _tasksStream;
   late Stream<List<ContainerItem>> _containersStream;
+  late Stream<AppSetting> _settingsStream;
   late DateTime _today;
 
   @override
@@ -73,6 +80,7 @@ class _TodayScreenState extends State<TodayScreen> {
     _logsStream = _habitRepo.watchLogsForDate(_today);
     _tasksStream = _taskRepo.watchForDate(_today);
     _containersStream = _containerRepo.watchAll(includeArchived: true);
+    _settingsStream = _settingsRepo.watch();
   }
 
   Stream<_DisciplineSnapshot> _watchDiscipline(DateTime today) async* {
@@ -95,27 +103,22 @@ class _TodayScreenState extends State<TodayScreen> {
     final logs = await widget.database.select(widget.database.habitLogs).get();
     final tasks = await _taskRepo.getAll();
 
-    final streakDays = _streakService.calculateCurrentStreak(
+    final summary = _streakService.calculateSummary(
       today: today,
       habits: habits,
       logs: logs,
       tasks: tasks,
       threshold: settings.streakThreshold,
     );
-    final todayEval = _streakService.evaluateDay(
-      date: today,
-      habits: habits,
-      logs: logs,
-      tasks: tasks,
-      threshold: settings.streakThreshold,
-    );
-    final percent = todayEval.scheduledHabits > 0
-        ? (todayEval.habitRate * 100).round()
+    final percent = summary.todayResult.scheduledHabits > 0
+        ? (summary.todayResult.habitRate * 100).round()
         : null;
 
     return _DisciplineSnapshot(
-      streakDays: streakDays,
+      summary: summary,
+      threshold: settings.streakThreshold,
       todayHabitPercent: percent,
+      activeTimerHabitId: settings.activeTimerHabitId,
     );
   }
 
@@ -144,11 +147,17 @@ class _TodayScreenState extends State<TodayScreen> {
               StreamBuilder<_DisciplineSnapshot>(
                 stream: _disciplineStream,
                 builder: (context, snapshot) {
-                  final data =
-                      snapshot.data ?? const _DisciplineSnapshot(streakDays: 0);
+                  final data = snapshot.data;
                   return StreakIndicator(
-                    days: data.streakDays,
-                    disciplinePercent: data.todayHabitPercent,
+                    days: data?.summary.currentStreak ?? 0,
+                    disciplinePercent: data?.todayHabitPercent,
+                    onTap: data == null
+                        ? null
+                        : () => showStreakDetailSheet(
+                            context,
+                            summary: data.summary,
+                            threshold: data.threshold,
+                          ),
                   );
                 },
               ),
@@ -176,35 +185,62 @@ class _TodayScreenState extends State<TodayScreen> {
                 );
               }
 
-              return StreamBuilder<List<HabitLog>>(
-                stream: _logsStream,
-                builder: (context, logsSnap) {
-                  final countsByHabit = {
-                    for (final log in logsSnap.data ?? const <HabitLog>[])
-                      log.habitId: log.completedCount,
-                  };
+              return StreamBuilder<AppSetting>(
+                stream: _settingsStream,
+                builder: (context, settingsSnap) {
+                  final activeTimerHabitId =
+                      settingsSnap.data?.activeTimerHabitId;
 
-                  return SizedBox(
-                    height: 92,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: scheduled.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final habit = scheduled[index];
-                        final count = countsByHabit[habit.id] ?? 0;
-                        return HabitCarouselCard(
-                          habit: habit,
-                          completedCount: count,
-                          onTap: () => toggleOrIncrementHabit(
-                            _habitRepo,
-                            habit: habit,
-                            date: _today,
-                            currentCount: count,
-                          ),
-                        );
-                      },
-                    ),
+                  return StreamBuilder<List<HabitLog>>(
+                    stream: _logsStream,
+                    builder: (context, logsSnap) {
+                      final logsByHabit = {
+                        for (final log in logsSnap.data ?? const <HabitLog>[])
+                          log.habitId: log,
+                      };
+
+                      return SizedBox(
+                        height: 92,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: scheduled.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final habit = scheduled[index];
+                            final log = logsByHabit[habit.id];
+                            final count = log?.completedCount ?? 0;
+                            final elapsed = log?.elapsedSeconds ?? 0;
+                            final isRunning = activeTimerHabitId == habit.id;
+
+                            return HabitCarouselCard(
+                              habit: habit,
+                              completedCount: count,
+                              elapsedSeconds: elapsed,
+                              isTimerRunning: isRunning,
+                              onTap: () {
+                                if (habit.trackingMode ==
+                                    HabitTrackingMode.timer) {
+                                  showHabitTimerSheet(
+                                    context,
+                                    database: widget.database,
+                                    habit: habit,
+                                    date: _today,
+                                    nowProvider: widget.nowProvider,
+                                  );
+                                } else {
+                                  toggleOrIncrementHabit(
+                                    _habitRepo,
+                                    habit: habit,
+                                    date: _today,
+                                    currentCount: count,
+                                  );
+                                }
+                              },
+                            );
+                          },
+                        ),
+                      );
+                    },
                   );
                 },
               );

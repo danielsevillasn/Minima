@@ -11,7 +11,7 @@ import '../../../widgets/app_icons.dart';
 import '../../../widgets/container_form_sheet.dart';
 import 'container_detail_screen.dart';
 
-/// Listado de contenedores (`Estudios` o `Proyectos`) con progreso Kanban en vivo.
+/// Listado de contenedores (`Estudios` o `Proyectos`) con progreso Kanban en vivo y gestión de archivados.
 class ContainersTab extends StatefulWidget {
   const ContainersTab({
     super.key,
@@ -36,6 +36,8 @@ class _ContainersTabState extends State<ContainersTab> {
   late Stream<List<ContainerItem>> _containersStream;
   late Stream<List<Task>> _tasksStream;
 
+  bool _showArchived = false;
+
   bool get _isStudy => widget.type == ContainerType.study;
 
   @override
@@ -43,7 +45,10 @@ class _ContainersTabState extends State<ContainersTab> {
     super.initState();
     _containerRepo = ContainerRepository(widget.database);
     _taskRepo = TaskRepository(widget.database);
-    _containersStream = _containerRepo.watchAll(type: widget.type);
+    _containersStream = _containerRepo.watchAll(
+      type: widget.type,
+      includeArchived: true,
+    );
     _tasksStream = _taskRepo.watchAll();
   }
 
@@ -51,7 +56,11 @@ class _ContainersTabState extends State<ContainersTab> {
   void didUpdateWidget(covariant ContainersTab oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.type != widget.type) {
-      _containersStream = _containerRepo.watchAll(type: widget.type);
+      _showArchived = false;
+      _containersStream = _containerRepo.watchAll(
+        type: widget.type,
+        includeArchived: true,
+      );
     }
   }
 
@@ -73,6 +82,9 @@ class _ContainersTabState extends State<ContainersTab> {
     );
   }
 
+  Future<void> _unarchive(ContainerItem item) =>
+      _containerRepo.setArchived(item.id, archived: false);
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -81,7 +93,11 @@ class _ContainersTabState extends State<ContainersTab> {
     return StreamBuilder<List<ContainerItem>>(
       stream: _containersStream,
       builder: (context, containersSnap) {
-        final items = containersSnap.data ?? const <ContainerItem>[];
+        final allItems = containersSnap.data ?? const <ContainerItem>[];
+        final activeItems = allItems.where((c) => !c.archived).toList();
+        final archivedItems = allItems.where((c) => c.archived).toList();
+        final showingArchived = _showArchived && archivedItems.isNotEmpty;
+        final visibleItems = showingArchived ? archivedItems : activeItems;
 
         return StreamBuilder<List<Task>>(
           stream: _tasksStream,
@@ -95,7 +111,7 @@ class _ContainersTabState extends State<ContainersTab> {
                   children: [
                     Expanded(
                       child: Text(
-                        '$title (${items.length})',
+                        '$title (${activeItems.length})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.titleLarge,
@@ -125,8 +141,28 @@ class _ContainersTabState extends State<ContainersTab> {
                     ),
                   ],
                 ),
+                if (archivedItems.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _ArchiveFilterPill(
+                        key: const ValueKey('containers_filter_active'),
+                        label: 'Activos (${activeItems.length})',
+                        selected: !showingArchived,
+                        onTap: () => setState(() => _showArchived = false),
+                      ),
+                      const SizedBox(width: 8),
+                      _ArchiveFilterPill(
+                        key: const ValueKey('containers_filter_archived'),
+                        label: 'Archivados (${archivedItems.length})',
+                        selected: showingArchived,
+                        onTap: () => setState(() => _showArchived = true),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
-                if (items.isEmpty)
+                if (visibleItems.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
@@ -154,15 +190,18 @@ class _ContainersTabState extends State<ContainersTab> {
                     ),
                   )
                 else
-                  for (var i = 0; i < items.length; i++) ...[
+                  for (var i = 0; i < visibleItems.length; i++) ...[
                     if (i > 0) const SizedBox(height: 10),
                     _ContainerCard(
-                      item: items[i],
+                      item: visibleItems[i],
                       progress: _progressService.calculateForContainer(
-                        items[i].id,
+                        visibleItems[i].id,
                         allTasks,
                       ),
-                      onTap: () => _openDetail(items[i]),
+                      onTap: () => _openDetail(visibleItems[i]),
+                      onUnarchive: visibleItems[i].archived
+                          ? () => _unarchive(visibleItems[i])
+                          : null,
                     ),
                   ],
               ],
@@ -174,16 +213,59 @@ class _ContainersTabState extends State<ContainersTab> {
   }
 }
 
+class _ArchiveFilterPill extends StatelessWidget {
+  const _ArchiveFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.secondary : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.pillAll,
+        side: BorderSide(
+          color: selected ? AppColors.accent : AppColors.borderSubtle,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: AppRadii.pillAll,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? AppColors.textPrimary : AppColors.textMuted,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ContainerCard extends StatelessWidget {
   const _ContainerCard({
     required this.item,
     required this.progress,
     required this.onTap,
+    this.onUnarchive,
   });
 
   final ContainerItem item;
   final KanbanProgress progress;
   final VoidCallback onTap;
+  final VoidCallback? onUnarchive;
 
   @override
   Widget build(BuildContext context) {
@@ -279,11 +361,40 @@ class _ContainerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                progress.totalCount == 0
-                    ? 'Sin tareas vinculadas'
-                    : '${progress.doneCount} de ${progress.totalCount} finalizadas · ${progress.inProgressCount} en proceso',
-                style: textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      progress.totalCount == 0
+                          ? 'Sin tareas vinculadas'
+                          : '${progress.doneCount} de ${progress.totalCount} finalizadas · ${progress.inProgressCount} en proceso',
+                      style: textTheme.bodySmall,
+                    ),
+                  ),
+                  if (onUnarchive != null) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      key: ValueKey('unarchive_container_${item.id}'),
+                      onPressed: onUnarchive,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.accent,
+                        side: const BorderSide(color: AppColors.secondary),
+                        minimumSize: const Size(48, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadii.smAll,
+                        ),
+                      ),
+                      child: const Text(
+                        'Desarchivar',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),

@@ -1297,6 +1297,16 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<HabitTrackingMode, String>
+  trackingMode = GeneratedColumn<String>(
+    'tracking_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('count'),
+  ).withConverter<HabitTrackingMode>($HabitsTable.$convertertrackingMode);
   static const VerificationMeta _activeMeta = const VerificationMeta('active');
   @override
   late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
@@ -1329,6 +1339,7 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     iconKey,
     frequencyMask,
     targetCount,
+    trackingMode,
     active,
     createdAt,
   ];
@@ -1420,6 +1431,12 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         DriftSqlType.int,
         data['${effectivePrefix}target_count'],
       )!,
+      trackingMode: $HabitsTable.$convertertrackingMode.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}tracking_mode'],
+        )!,
+      ),
       active: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}active'],
@@ -1435,6 +1452,11 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
   $HabitsTable createAlias(String alias) {
     return $HabitsTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<HabitTrackingMode, String, String>
+  $convertertrackingMode = const EnumNameConverter<HabitTrackingMode>(
+    HabitTrackingMode.values,
+  );
 }
 
 class Habit extends DataClass implements Insertable<Habit> {
@@ -1443,6 +1465,7 @@ class Habit extends DataClass implements Insertable<Habit> {
   final String iconKey;
   final int frequencyMask;
   final int targetCount;
+  final HabitTrackingMode trackingMode;
   final bool active;
   final DateTime createdAt;
   const Habit({
@@ -1451,6 +1474,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     required this.iconKey,
     required this.frequencyMask,
     required this.targetCount,
+    required this.trackingMode,
     required this.active,
     required this.createdAt,
   });
@@ -1462,6 +1486,11 @@ class Habit extends DataClass implements Insertable<Habit> {
     map['icon_key'] = Variable<String>(iconKey);
     map['frequency_mask'] = Variable<int>(frequencyMask);
     map['target_count'] = Variable<int>(targetCount);
+    {
+      map['tracking_mode'] = Variable<String>(
+        $HabitsTable.$convertertrackingMode.toSql(trackingMode),
+      );
+    }
     map['active'] = Variable<bool>(active);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -1474,6 +1503,7 @@ class Habit extends DataClass implements Insertable<Habit> {
       iconKey: Value(iconKey),
       frequencyMask: Value(frequencyMask),
       targetCount: Value(targetCount),
+      trackingMode: Value(trackingMode),
       active: Value(active),
       createdAt: Value(createdAt),
     );
@@ -1490,6 +1520,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       iconKey: serializer.fromJson<String>(json['iconKey']),
       frequencyMask: serializer.fromJson<int>(json['frequencyMask']),
       targetCount: serializer.fromJson<int>(json['targetCount']),
+      trackingMode: $HabitsTable.$convertertrackingMode.fromJson(
+        serializer.fromJson<String>(json['trackingMode']),
+      ),
       active: serializer.fromJson<bool>(json['active']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -1503,6 +1536,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       'iconKey': serializer.toJson<String>(iconKey),
       'frequencyMask': serializer.toJson<int>(frequencyMask),
       'targetCount': serializer.toJson<int>(targetCount),
+      'trackingMode': serializer.toJson<String>(
+        $HabitsTable.$convertertrackingMode.toJson(trackingMode),
+      ),
       'active': serializer.toJson<bool>(active),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -1514,6 +1550,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     String? iconKey,
     int? frequencyMask,
     int? targetCount,
+    HabitTrackingMode? trackingMode,
     bool? active,
     DateTime? createdAt,
   }) => Habit(
@@ -1522,6 +1559,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     iconKey: iconKey ?? this.iconKey,
     frequencyMask: frequencyMask ?? this.frequencyMask,
     targetCount: targetCount ?? this.targetCount,
+    trackingMode: trackingMode ?? this.trackingMode,
     active: active ?? this.active,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -1536,6 +1574,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       targetCount: data.targetCount.present
           ? data.targetCount.value
           : this.targetCount,
+      trackingMode: data.trackingMode.present
+          ? data.trackingMode.value
+          : this.trackingMode,
       active: data.active.present ? data.active.value : this.active,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -1549,6 +1590,7 @@ class Habit extends DataClass implements Insertable<Habit> {
           ..write('iconKey: $iconKey, ')
           ..write('frequencyMask: $frequencyMask, ')
           ..write('targetCount: $targetCount, ')
+          ..write('trackingMode: $trackingMode, ')
           ..write('active: $active, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -1562,6 +1604,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     iconKey,
     frequencyMask,
     targetCount,
+    trackingMode,
     active,
     createdAt,
   );
@@ -1574,6 +1617,7 @@ class Habit extends DataClass implements Insertable<Habit> {
           other.iconKey == this.iconKey &&
           other.frequencyMask == this.frequencyMask &&
           other.targetCount == this.targetCount &&
+          other.trackingMode == this.trackingMode &&
           other.active == this.active &&
           other.createdAt == this.createdAt);
 }
@@ -1584,6 +1628,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
   final Value<String> iconKey;
   final Value<int> frequencyMask;
   final Value<int> targetCount;
+  final Value<HabitTrackingMode> trackingMode;
   final Value<bool> active;
   final Value<DateTime> createdAt;
   const HabitsCompanion({
@@ -1592,6 +1637,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.iconKey = const Value.absent(),
     this.frequencyMask = const Value.absent(),
     this.targetCount = const Value.absent(),
+    this.trackingMode = const Value.absent(),
     this.active = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
@@ -1601,6 +1647,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.iconKey = const Value.absent(),
     this.frequencyMask = const Value.absent(),
     this.targetCount = const Value.absent(),
+    this.trackingMode = const Value.absent(),
     this.active = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : title = Value(title);
@@ -1610,6 +1657,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Expression<String>? iconKey,
     Expression<int>? frequencyMask,
     Expression<int>? targetCount,
+    Expression<String>? trackingMode,
     Expression<bool>? active,
     Expression<DateTime>? createdAt,
   }) {
@@ -1619,6 +1667,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       if (iconKey != null) 'icon_key': iconKey,
       if (frequencyMask != null) 'frequency_mask': frequencyMask,
       if (targetCount != null) 'target_count': targetCount,
+      if (trackingMode != null) 'tracking_mode': trackingMode,
       if (active != null) 'active': active,
       if (createdAt != null) 'created_at': createdAt,
     });
@@ -1630,6 +1679,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Value<String>? iconKey,
     Value<int>? frequencyMask,
     Value<int>? targetCount,
+    Value<HabitTrackingMode>? trackingMode,
     Value<bool>? active,
     Value<DateTime>? createdAt,
   }) {
@@ -1639,6 +1689,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       iconKey: iconKey ?? this.iconKey,
       frequencyMask: frequencyMask ?? this.frequencyMask,
       targetCount: targetCount ?? this.targetCount,
+      trackingMode: trackingMode ?? this.trackingMode,
       active: active ?? this.active,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -1662,6 +1713,11 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     if (targetCount.present) {
       map['target_count'] = Variable<int>(targetCount.value);
     }
+    if (trackingMode.present) {
+      map['tracking_mode'] = Variable<String>(
+        $HabitsTable.$convertertrackingMode.toSql(trackingMode.value),
+      );
+    }
     if (active.present) {
       map['active'] = Variable<bool>(active.value);
     }
@@ -1679,6 +1735,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
           ..write('iconKey: $iconKey, ')
           ..write('frequencyMask: $frequencyMask, ')
           ..write('targetCount: $targetCount, ')
+          ..write('trackingMode: $trackingMode, ')
           ..write('active: $active, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -1740,8 +1797,26 @@ class $HabitLogsTable extends HabitLogs
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _elapsedSecondsMeta = const VerificationMeta(
+    'elapsedSeconds',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, habitId, logDate, completedCount];
+  late final GeneratedColumn<int> elapsedSeconds = GeneratedColumn<int>(
+    'elapsed_seconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    habitId,
+    logDate,
+    completedCount,
+    elapsedSeconds,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1771,6 +1846,15 @@ class $HabitLogsTable extends HabitLogs
         completedCount.isAcceptableOrUnknown(
           data['completed_count']!,
           _completedCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('elapsed_seconds')) {
+      context.handle(
+        _elapsedSecondsMeta,
+        elapsedSeconds.isAcceptableOrUnknown(
+          data['elapsed_seconds']!,
+          _elapsedSecondsMeta,
         ),
       );
     }
@@ -1805,6 +1889,10 @@ class $HabitLogsTable extends HabitLogs
         DriftSqlType.int,
         data['${effectivePrefix}completed_count'],
       )!,
+      elapsedSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}elapsed_seconds'],
+      )!,
     );
   }
 
@@ -1822,11 +1910,13 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
   final int habitId;
   final DateTime logDate;
   final int completedCount;
+  final int elapsedSeconds;
   const HabitLog({
     required this.id,
     required this.habitId,
     required this.logDate,
     required this.completedCount,
+    required this.elapsedSeconds,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1839,6 +1929,7 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
       );
     }
     map['completed_count'] = Variable<int>(completedCount);
+    map['elapsed_seconds'] = Variable<int>(elapsedSeconds);
     return map;
   }
 
@@ -1848,6 +1939,7 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
       habitId: Value(habitId),
       logDate: Value(logDate),
       completedCount: Value(completedCount),
+      elapsedSeconds: Value(elapsedSeconds),
     );
   }
 
@@ -1861,6 +1953,7 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
       habitId: serializer.fromJson<int>(json['habitId']),
       logDate: serializer.fromJson<DateTime>(json['logDate']),
       completedCount: serializer.fromJson<int>(json['completedCount']),
+      elapsedSeconds: serializer.fromJson<int>(json['elapsedSeconds']),
     );
   }
   @override
@@ -1871,6 +1964,7 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
       'habitId': serializer.toJson<int>(habitId),
       'logDate': serializer.toJson<DateTime>(logDate),
       'completedCount': serializer.toJson<int>(completedCount),
+      'elapsedSeconds': serializer.toJson<int>(elapsedSeconds),
     };
   }
 
@@ -1879,11 +1973,13 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
     int? habitId,
     DateTime? logDate,
     int? completedCount,
+    int? elapsedSeconds,
   }) => HabitLog(
     id: id ?? this.id,
     habitId: habitId ?? this.habitId,
     logDate: logDate ?? this.logDate,
     completedCount: completedCount ?? this.completedCount,
+    elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
   );
   HabitLog copyWithCompanion(HabitLogsCompanion data) {
     return HabitLog(
@@ -1893,6 +1989,9 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
       completedCount: data.completedCount.present
           ? data.completedCount.value
           : this.completedCount,
+      elapsedSeconds: data.elapsedSeconds.present
+          ? data.elapsedSeconds.value
+          : this.elapsedSeconds,
     );
   }
 
@@ -1902,13 +2001,15 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
           ..write('id: $id, ')
           ..write('habitId: $habitId, ')
           ..write('logDate: $logDate, ')
-          ..write('completedCount: $completedCount')
+          ..write('completedCount: $completedCount, ')
+          ..write('elapsedSeconds: $elapsedSeconds')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, habitId, logDate, completedCount);
+  int get hashCode =>
+      Object.hash(id, habitId, logDate, completedCount, elapsedSeconds);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1916,7 +2017,8 @@ class HabitLog extends DataClass implements Insertable<HabitLog> {
           other.id == this.id &&
           other.habitId == this.habitId &&
           other.logDate == this.logDate &&
-          other.completedCount == this.completedCount);
+          other.completedCount == this.completedCount &&
+          other.elapsedSeconds == this.elapsedSeconds);
 }
 
 class HabitLogsCompanion extends UpdateCompanion<HabitLog> {
@@ -1924,17 +2026,20 @@ class HabitLogsCompanion extends UpdateCompanion<HabitLog> {
   final Value<int> habitId;
   final Value<DateTime> logDate;
   final Value<int> completedCount;
+  final Value<int> elapsedSeconds;
   const HabitLogsCompanion({
     this.id = const Value.absent(),
     this.habitId = const Value.absent(),
     this.logDate = const Value.absent(),
     this.completedCount = const Value.absent(),
+    this.elapsedSeconds = const Value.absent(),
   });
   HabitLogsCompanion.insert({
     this.id = const Value.absent(),
     required int habitId,
     required DateTime logDate,
     this.completedCount = const Value.absent(),
+    this.elapsedSeconds = const Value.absent(),
   }) : habitId = Value(habitId),
        logDate = Value(logDate);
   static Insertable<HabitLog> custom({
@@ -1942,12 +2047,14 @@ class HabitLogsCompanion extends UpdateCompanion<HabitLog> {
     Expression<int>? habitId,
     Expression<String>? logDate,
     Expression<int>? completedCount,
+    Expression<int>? elapsedSeconds,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (habitId != null) 'habit_id': habitId,
       if (logDate != null) 'log_date': logDate,
       if (completedCount != null) 'completed_count': completedCount,
+      if (elapsedSeconds != null) 'elapsed_seconds': elapsedSeconds,
     });
   }
 
@@ -1956,12 +2063,14 @@ class HabitLogsCompanion extends UpdateCompanion<HabitLog> {
     Value<int>? habitId,
     Value<DateTime>? logDate,
     Value<int>? completedCount,
+    Value<int>? elapsedSeconds,
   }) {
     return HabitLogsCompanion(
       id: id ?? this.id,
       habitId: habitId ?? this.habitId,
       logDate: logDate ?? this.logDate,
       completedCount: completedCount ?? this.completedCount,
+      elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
     );
   }
 
@@ -1982,6 +2091,9 @@ class HabitLogsCompanion extends UpdateCompanion<HabitLog> {
     if (completedCount.present) {
       map['completed_count'] = Variable<int>(completedCount.value);
     }
+    if (elapsedSeconds.present) {
+      map['elapsed_seconds'] = Variable<int>(elapsedSeconds.value);
+    }
     return map;
   }
 
@@ -1991,7 +2103,8 @@ class HabitLogsCompanion extends UpdateCompanion<HabitLog> {
           ..write('id: $id, ')
           ..write('habitId: $habitId, ')
           ..write('logDate: $logDate, ')
-          ..write('completedCount: $completedCount')
+          ..write('completedCount: $completedCount, ')
+          ..write('elapsedSeconds: $elapsedSeconds')
           ..write(')'))
         .toString();
   }
@@ -2062,6 +2175,27 @@ class $AppSettingsTable extends AppSettings
     requiredDuringInsert: false,
     defaultValue: const Constant(0.8),
   );
+  static const VerificationMeta _activeTimerHabitIdMeta =
+      const VerificationMeta('activeTimerHabitId');
+  @override
+  late final GeneratedColumn<int> activeTimerHabitId = GeneratedColumn<int>(
+    'active_timer_habit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _activeTimerStartedAtMeta =
+      const VerificationMeta('activeTimerStartedAt');
+  @override
+  late final GeneratedColumn<DateTime> activeTimerStartedAt =
+      GeneratedColumn<DateTime>(
+        'active_timer_started_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2069,6 +2203,8 @@ class $AppSettingsTable extends AppSettings
     morningReminderHour,
     morningReminderMinute,
     streakThreshold,
+    activeTimerHabitId,
+    activeTimerStartedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2121,6 +2257,24 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('active_timer_habit_id')) {
+      context.handle(
+        _activeTimerHabitIdMeta,
+        activeTimerHabitId.isAcceptableOrUnknown(
+          data['active_timer_habit_id']!,
+          _activeTimerHabitIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('active_timer_started_at')) {
+      context.handle(
+        _activeTimerStartedAtMeta,
+        activeTimerStartedAt.isAcceptableOrUnknown(
+          data['active_timer_started_at']!,
+          _activeTimerStartedAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2150,6 +2304,14 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.double,
         data['${effectivePrefix}streak_threshold'],
       )!,
+      activeTimerHabitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}active_timer_habit_id'],
+      ),
+      activeTimerStartedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}active_timer_started_at'],
+      ),
     );
   }
 
@@ -2165,12 +2327,16 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   final int morningReminderHour;
   final int morningReminderMinute;
   final double streakThreshold;
+  final int? activeTimerHabitId;
+  final DateTime? activeTimerStartedAt;
   const AppSetting({
     required this.id,
     required this.morningReminderEnabled,
     required this.morningReminderHour,
     required this.morningReminderMinute,
     required this.streakThreshold,
+    this.activeTimerHabitId,
+    this.activeTimerStartedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2180,6 +2346,12 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     map['morning_reminder_hour'] = Variable<int>(morningReminderHour);
     map['morning_reminder_minute'] = Variable<int>(morningReminderMinute);
     map['streak_threshold'] = Variable<double>(streakThreshold);
+    if (!nullToAbsent || activeTimerHabitId != null) {
+      map['active_timer_habit_id'] = Variable<int>(activeTimerHabitId);
+    }
+    if (!nullToAbsent || activeTimerStartedAt != null) {
+      map['active_timer_started_at'] = Variable<DateTime>(activeTimerStartedAt);
+    }
     return map;
   }
 
@@ -2190,6 +2362,12 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       morningReminderHour: Value(morningReminderHour),
       morningReminderMinute: Value(morningReminderMinute),
       streakThreshold: Value(streakThreshold),
+      activeTimerHabitId: activeTimerHabitId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(activeTimerHabitId),
+      activeTimerStartedAt: activeTimerStartedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(activeTimerStartedAt),
     );
   }
 
@@ -2210,6 +2388,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
         json['morningReminderMinute'],
       ),
       streakThreshold: serializer.fromJson<double>(json['streakThreshold']),
+      activeTimerHabitId: serializer.fromJson<int?>(json['activeTimerHabitId']),
+      activeTimerStartedAt: serializer.fromJson<DateTime?>(
+        json['activeTimerStartedAt'],
+      ),
     );
   }
   @override
@@ -2221,6 +2403,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       'morningReminderHour': serializer.toJson<int>(morningReminderHour),
       'morningReminderMinute': serializer.toJson<int>(morningReminderMinute),
       'streakThreshold': serializer.toJson<double>(streakThreshold),
+      'activeTimerHabitId': serializer.toJson<int?>(activeTimerHabitId),
+      'activeTimerStartedAt': serializer.toJson<DateTime?>(
+        activeTimerStartedAt,
+      ),
     };
   }
 
@@ -2230,6 +2416,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     int? morningReminderHour,
     int? morningReminderMinute,
     double? streakThreshold,
+    Value<int?> activeTimerHabitId = const Value.absent(),
+    Value<DateTime?> activeTimerStartedAt = const Value.absent(),
   }) => AppSetting(
     id: id ?? this.id,
     morningReminderEnabled:
@@ -2237,6 +2425,12 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     morningReminderHour: morningReminderHour ?? this.morningReminderHour,
     morningReminderMinute: morningReminderMinute ?? this.morningReminderMinute,
     streakThreshold: streakThreshold ?? this.streakThreshold,
+    activeTimerHabitId: activeTimerHabitId.present
+        ? activeTimerHabitId.value
+        : this.activeTimerHabitId,
+    activeTimerStartedAt: activeTimerStartedAt.present
+        ? activeTimerStartedAt.value
+        : this.activeTimerStartedAt,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
@@ -2253,6 +2447,12 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       streakThreshold: data.streakThreshold.present
           ? data.streakThreshold.value
           : this.streakThreshold,
+      activeTimerHabitId: data.activeTimerHabitId.present
+          ? data.activeTimerHabitId.value
+          : this.activeTimerHabitId,
+      activeTimerStartedAt: data.activeTimerStartedAt.present
+          ? data.activeTimerStartedAt.value
+          : this.activeTimerStartedAt,
     );
   }
 
@@ -2263,7 +2463,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ..write('morningReminderEnabled: $morningReminderEnabled, ')
           ..write('morningReminderHour: $morningReminderHour, ')
           ..write('morningReminderMinute: $morningReminderMinute, ')
-          ..write('streakThreshold: $streakThreshold')
+          ..write('streakThreshold: $streakThreshold, ')
+          ..write('activeTimerHabitId: $activeTimerHabitId, ')
+          ..write('activeTimerStartedAt: $activeTimerStartedAt')
           ..write(')'))
         .toString();
   }
@@ -2275,6 +2477,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     morningReminderHour,
     morningReminderMinute,
     streakThreshold,
+    activeTimerHabitId,
+    activeTimerStartedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -2284,7 +2488,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           other.morningReminderEnabled == this.morningReminderEnabled &&
           other.morningReminderHour == this.morningReminderHour &&
           other.morningReminderMinute == this.morningReminderMinute &&
-          other.streakThreshold == this.streakThreshold);
+          other.streakThreshold == this.streakThreshold &&
+          other.activeTimerHabitId == this.activeTimerHabitId &&
+          other.activeTimerStartedAt == this.activeTimerStartedAt);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
@@ -2293,12 +2499,16 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<int> morningReminderHour;
   final Value<int> morningReminderMinute;
   final Value<double> streakThreshold;
+  final Value<int?> activeTimerHabitId;
+  final Value<DateTime?> activeTimerStartedAt;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.morningReminderEnabled = const Value.absent(),
     this.morningReminderHour = const Value.absent(),
     this.morningReminderMinute = const Value.absent(),
     this.streakThreshold = const Value.absent(),
+    this.activeTimerHabitId = const Value.absent(),
+    this.activeTimerStartedAt = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -2306,6 +2516,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.morningReminderHour = const Value.absent(),
     this.morningReminderMinute = const Value.absent(),
     this.streakThreshold = const Value.absent(),
+    this.activeTimerHabitId = const Value.absent(),
+    this.activeTimerStartedAt = const Value.absent(),
   });
   static Insertable<AppSetting> custom({
     Expression<int>? id,
@@ -2313,6 +2525,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Expression<int>? morningReminderHour,
     Expression<int>? morningReminderMinute,
     Expression<double>? streakThreshold,
+    Expression<int>? activeTimerHabitId,
+    Expression<DateTime>? activeTimerStartedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2323,6 +2537,10 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       if (morningReminderMinute != null)
         'morning_reminder_minute': morningReminderMinute,
       if (streakThreshold != null) 'streak_threshold': streakThreshold,
+      if (activeTimerHabitId != null)
+        'active_timer_habit_id': activeTimerHabitId,
+      if (activeTimerStartedAt != null)
+        'active_timer_started_at': activeTimerStartedAt,
     });
   }
 
@@ -2332,6 +2550,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<int>? morningReminderHour,
     Value<int>? morningReminderMinute,
     Value<double>? streakThreshold,
+    Value<int?>? activeTimerHabitId,
+    Value<DateTime?>? activeTimerStartedAt,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
@@ -2341,6 +2561,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       morningReminderMinute:
           morningReminderMinute ?? this.morningReminderMinute,
       streakThreshold: streakThreshold ?? this.streakThreshold,
+      activeTimerHabitId: activeTimerHabitId ?? this.activeTimerHabitId,
+      activeTimerStartedAt: activeTimerStartedAt ?? this.activeTimerStartedAt,
     );
   }
 
@@ -2366,6 +2588,14 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     if (streakThreshold.present) {
       map['streak_threshold'] = Variable<double>(streakThreshold.value);
     }
+    if (activeTimerHabitId.present) {
+      map['active_timer_habit_id'] = Variable<int>(activeTimerHabitId.value);
+    }
+    if (activeTimerStartedAt.present) {
+      map['active_timer_started_at'] = Variable<DateTime>(
+        activeTimerStartedAt.value,
+      );
+    }
     return map;
   }
 
@@ -2376,7 +2606,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           ..write('morningReminderEnabled: $morningReminderEnabled, ')
           ..write('morningReminderHour: $morningReminderHour, ')
           ..write('morningReminderMinute: $morningReminderMinute, ')
-          ..write('streakThreshold: $streakThreshold')
+          ..write('streakThreshold: $streakThreshold, ')
+          ..write('activeTimerHabitId: $activeTimerHabitId, ')
+          ..write('activeTimerStartedAt: $activeTimerStartedAt')
           ..write(')'))
         .toString();
   }
@@ -3234,6 +3466,7 @@ typedef $$HabitsTableCreateCompanionBuilder = HabitsCompanion Function({
   Value<String> iconKey,
   Value<int> frequencyMask,
   Value<int> targetCount,
+  Value<HabitTrackingMode> trackingMode,
   Value<bool> active,
   Value<DateTime> createdAt,
 });
@@ -3243,6 +3476,7 @@ typedef $$HabitsTableUpdateCompanionBuilder = HabitsCompanion Function({
   Value<String> iconKey,
   Value<int> frequencyMask,
   Value<int> targetCount,
+  Value<HabitTrackingMode> trackingMode,
   Value<bool> active,
   Value<DateTime> createdAt,
 });
@@ -3302,6 +3536,12 @@ class $$HabitsTableFilterComposer
   ColumnFilters<int> get targetCount => $composableBuilder(
     column: $table.targetCount,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<HabitTrackingMode, HabitTrackingMode, String>
+  get trackingMode => $composableBuilder(
+    column: $table.trackingMode,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<bool> get active => $composableBuilder(
@@ -3374,6 +3614,11 @@ class $$HabitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get trackingMode => $composableBuilder(
+    column: $table.trackingMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get active => $composableBuilder(
     column: $table.active,
     builder: (column) => ColumnOrderings(column),
@@ -3410,6 +3655,12 @@ class $$HabitsTableAnnotationComposer
 
   GeneratedColumn<int> get targetCount => $composableBuilder(
     column: $table.targetCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<HabitTrackingMode, String>
+  get trackingMode => $composableBuilder(
+    column: $table.trackingMode,
     builder: (column) => column,
   );
 
@@ -3478,6 +3729,7 @@ class $$HabitsTableTableManager
                 Value<String> iconKey = const Value.absent(),
                 Value<int> frequencyMask = const Value.absent(),
                 Value<int> targetCount = const Value.absent(),
+                Value<HabitTrackingMode> trackingMode = const Value.absent(),
                 Value<bool> active = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => HabitsCompanion(
@@ -3486,6 +3738,7 @@ class $$HabitsTableTableManager
                 iconKey: iconKey,
                 frequencyMask: frequencyMask,
                 targetCount: targetCount,
+                trackingMode: trackingMode,
                 active: active,
                 createdAt: createdAt,
               ),
@@ -3496,6 +3749,7 @@ class $$HabitsTableTableManager
                 Value<String> iconKey = const Value.absent(),
                 Value<int> frequencyMask = const Value.absent(),
                 Value<int> targetCount = const Value.absent(),
+                Value<HabitTrackingMode> trackingMode = const Value.absent(),
                 Value<bool> active = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => HabitsCompanion.insert(
@@ -3504,6 +3758,7 @@ class $$HabitsTableTableManager
                 iconKey: iconKey,
                 frequencyMask: frequencyMask,
                 targetCount: targetCount,
+                trackingMode: trackingMode,
                 active: active,
                 createdAt: createdAt,
               ),
@@ -3565,12 +3820,14 @@ typedef $$HabitLogsTableCreateCompanionBuilder = HabitLogsCompanion Function({
   required int habitId,
   required DateTime logDate,
   Value<int> completedCount,
+  Value<int> elapsedSeconds,
 });
 typedef $$HabitLogsTableUpdateCompanionBuilder = HabitLogsCompanion Function({
   Value<int> id,
   Value<int> habitId,
   Value<DateTime> logDate,
   Value<int> completedCount,
+  Value<int> elapsedSeconds,
 });
 
 final class $$HabitLogsTableReferences
@@ -3617,6 +3874,11 @@ class $$HabitLogsTableFilterComposer
 
   ColumnFilters<int> get completedCount => $composableBuilder(
     column: $table.completedCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get elapsedSeconds => $composableBuilder(
+    column: $table.elapsedSeconds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3668,6 +3930,11 @@ class $$HabitLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get elapsedSeconds => $composableBuilder(
+    column: $table.elapsedSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$HabitsTableOrderingComposer get habitId {
     final $$HabitsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -3709,6 +3976,11 @@ class $$HabitLogsTableAnnotationComposer
 
   GeneratedColumn<int> get completedCount => $composableBuilder(
     column: $table.completedCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get elapsedSeconds => $composableBuilder(
+    column: $table.elapsedSeconds,
     builder: (column) => column,
   );
 
@@ -3768,11 +4040,13 @@ class $$HabitLogsTableTableManager
                 Value<int> habitId = const Value.absent(),
                 Value<DateTime> logDate = const Value.absent(),
                 Value<int> completedCount = const Value.absent(),
+                Value<int> elapsedSeconds = const Value.absent(),
               }) => HabitLogsCompanion(
                 id: id,
                 habitId: habitId,
                 logDate: logDate,
                 completedCount: completedCount,
+                elapsedSeconds: elapsedSeconds,
               ),
           createCompanionCallback:
               ({
@@ -3780,11 +4054,13 @@ class $$HabitLogsTableTableManager
                 required int habitId,
                 required DateTime logDate,
                 Value<int> completedCount = const Value.absent(),
+                Value<int> elapsedSeconds = const Value.absent(),
               }) => HabitLogsCompanion.insert(
                 id: id,
                 habitId: habitId,
                 logDate: logDate,
                 completedCount: completedCount,
+                elapsedSeconds: elapsedSeconds,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3858,6 +4134,8 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<int> morningReminderHour,
       Value<int> morningReminderMinute,
       Value<double> streakThreshold,
+      Value<int?> activeTimerHabitId,
+      Value<DateTime?> activeTimerStartedAt,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -3866,6 +4144,8 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<int> morningReminderHour,
       Value<int> morningReminderMinute,
       Value<double> streakThreshold,
+      Value<int?> activeTimerHabitId,
+      Value<DateTime?> activeTimerStartedAt,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -3899,6 +4179,16 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<double> get streakThreshold => $composableBuilder(
     column: $table.streakThreshold,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get activeTimerHabitId => $composableBuilder(
+    column: $table.activeTimerHabitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get activeTimerStartedAt => $composableBuilder(
+    column: $table.activeTimerStartedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3936,6 +4226,16 @@ class $$AppSettingsTableOrderingComposer
     column: $table.streakThreshold,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get activeTimerHabitId => $composableBuilder(
+    column: $table.activeTimerHabitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get activeTimerStartedAt => $composableBuilder(
+    column: $table.activeTimerStartedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -3967,6 +4267,16 @@ class $$AppSettingsTableAnnotationComposer
 
   GeneratedColumn<double> get streakThreshold => $composableBuilder(
     column: $table.streakThreshold,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get activeTimerHabitId => $composableBuilder(
+    column: $table.activeTimerHabitId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get activeTimerStartedAt => $composableBuilder(
+    column: $table.activeTimerStartedAt,
     builder: (column) => column,
   );
 }
@@ -4007,12 +4317,16 @@ class $$AppSettingsTableTableManager
                 Value<int> morningReminderHour = const Value.absent(),
                 Value<int> morningReminderMinute = const Value.absent(),
                 Value<double> streakThreshold = const Value.absent(),
+                Value<int?> activeTimerHabitId = const Value.absent(),
+                Value<DateTime?> activeTimerStartedAt = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 morningReminderEnabled: morningReminderEnabled,
                 morningReminderHour: morningReminderHour,
                 morningReminderMinute: morningReminderMinute,
                 streakThreshold: streakThreshold,
+                activeTimerHabitId: activeTimerHabitId,
+                activeTimerStartedAt: activeTimerStartedAt,
               ),
           createCompanionCallback:
               ({
@@ -4021,12 +4335,16 @@ class $$AppSettingsTableTableManager
                 Value<int> morningReminderHour = const Value.absent(),
                 Value<int> morningReminderMinute = const Value.absent(),
                 Value<double> streakThreshold = const Value.absent(),
+                Value<int?> activeTimerHabitId = const Value.absent(),
+                Value<DateTime?> activeTimerStartedAt = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 morningReminderEnabled: morningReminderEnabled,
                 morningReminderHour: morningReminderHour,
                 morningReminderMinute: morningReminderMinute,
                 streakThreshold: streakThreshold,
+                activeTimerHabitId: activeTimerHabitId,
+                activeTimerStartedAt: activeTimerStartedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
