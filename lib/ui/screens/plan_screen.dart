@@ -40,6 +40,10 @@ class _PlanScreenState extends State<PlanScreen> {
   late Stream<List<ContainerItem>> _containersStream;
   late Stream<List<HabitLog>> _logsStream;
   late Stream<List<Task>> _tasksStream;
+  late Stream<List<Task>> _monthTasksStream;
+
+  bool _monthExpanded = false;
+  late DateTime _displayedMonth;
 
   @override
   void initState() {
@@ -49,7 +53,12 @@ class _PlanScreenState extends State<PlanScreen> {
     _containerRepo = ContainerRepository(widget.database);
     _habitsStream = _habitRepo.watchAll(activeOnly: true);
     _containersStream = _containerRepo.watchAll(includeArchived: true);
+    _displayedMonth = DateTime(
+      widget.selectedDate.year,
+      widget.selectedDate.month,
+    );
     _bindDateStreams(widget.selectedDate);
+    _bindMonthStream(_displayedMonth);
   }
 
   @override
@@ -57,12 +66,36 @@ class _PlanScreenState extends State<PlanScreen> {
     super.didUpdateWidget(oldWidget);
     if (!isSameCalendarDay(oldWidget.selectedDate, widget.selectedDate)) {
       _bindDateStreams(widget.selectedDate);
+      if (widget.selectedDate.year != _displayedMonth.year ||
+          widget.selectedDate.month != _displayedMonth.month) {
+        _displayedMonth = DateTime(
+          widget.selectedDate.year,
+          widget.selectedDate.month,
+        );
+        _bindMonthStream(_displayedMonth);
+      }
     }
   }
 
   void _bindDateStreams(DateTime date) {
     _logsStream = _habitRepo.watchLogsForDate(date);
     _tasksStream = _taskRepo.watchForDate(date);
+  }
+
+  void _bindMonthStream(DateTime month) {
+    final first = DateTime(month.year, month.month, 1);
+    final last = DateTime(month.year, month.month + 1, 0);
+    _monthTasksStream = _taskRepo.watchInDateRange(first, last);
+  }
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _displayedMonth = DateTime(
+        _displayedMonth.year,
+        _displayedMonth.month + delta,
+      );
+      _bindMonthStream(_displayedMonth);
+    });
   }
 
   Future<void> _toggleTask(Task task) async {
@@ -82,7 +115,6 @@ class _PlanScreenState extends State<PlanScreen> {
     final isTodaySelected = isSameCalendarDay(selected, today);
     final textTheme = Theme.of(context).textTheme;
 
-    // Ventana de 7 días centrada en la fecha seleccionada; navegable libremente con flechas o toque.
     final visibleDays = [
       for (var offset = -3; offset <= 3; offset++)
         addCalendarDays(selected, offset),
@@ -96,6 +128,32 @@ class _PlanScreenState extends State<PlanScreen> {
             children: [
               Text('Planificar', style: textTheme.headlineSmall),
               const Spacer(),
+              IconButton(
+                key: const ValueKey('plan_calendar_toggle'),
+                onPressed: () =>
+                    setState(() => _monthExpanded = !_monthExpanded),
+                tooltip: _monthExpanded
+                    ? 'Ver tira semanal'
+                    : 'Ver calendario mensual',
+                style: IconButton.styleFrom(
+                  backgroundColor: _monthExpanded
+                      ? AppColors.secondary
+                      : AppColors.surface,
+                  side: BorderSide(
+                    color: _monthExpanded
+                        ? AppColors.accent
+                        : AppColors.borderSubtle,
+                  ),
+                ),
+                icon: AppIcon(
+                  AppIcons.calendar,
+                  size: 18,
+                  color: _monthExpanded
+                      ? AppColors.accent
+                      : AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
               OutlinedButton(
                 key: const ValueKey('plan_today_button'),
                 onPressed: isTodaySelected
@@ -120,48 +178,64 @@ class _PlanScreenState extends State<PlanScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              IconButton(
-                key: const ValueKey('plan_prev_day'),
-                onPressed: () =>
-                    widget.onDateChanged(addCalendarDays(selected, -1)),
-                tooltip: 'Día anterior',
-                icon: const Icon(
-                  Icons.chevron_left,
-                  color: AppColors.textPrimary,
+          if (_monthExpanded)
+            StreamBuilder<List<Task>>(
+              stream: _monthTasksStream,
+              builder: (context, monthSnap) {
+                return _MonthlyCalendarCard(
+                  displayedMonth: _displayedMonth,
+                  selectedDate: selected,
+                  today: today,
+                  monthTasks: monthSnap.data ?? const [],
+                  onPrevMonth: () => _shiftMonth(-1),
+                  onNextMonth: () => _shiftMonth(1),
+                  onSelectDate: widget.onDateChanged,
+                );
+              },
+            )
+          else
+            Row(
+              children: [
+                IconButton(
+                  key: const ValueKey('plan_prev_day'),
+                  onPressed: () =>
+                      widget.onDateChanged(addCalendarDays(selected, -1)),
+                  tooltip: 'Día anterior',
+                  icon: const Icon(
+                    Icons.chevron_left,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Row(
-                  children: [
-                    for (final day in visibleDays)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: _DayStripPill(
-                            date: day,
-                            selected: isSameCalendarDay(day, selected),
-                            isToday: isSameCalendarDay(day, today),
-                            onTap: () => widget.onDateChanged(day),
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (final day in visibleDays)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: _DayStripPill(
+                              date: day,
+                              selected: isSameCalendarDay(day, selected),
+                              isToday: isSameCalendarDay(day, today),
+                              onTap: () => widget.onDateChanged(day),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                key: const ValueKey('plan_next_day'),
-                onPressed: () =>
-                    widget.onDateChanged(addCalendarDays(selected, 1)),
-                tooltip: 'Día siguiente',
-                icon: const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textPrimary,
+                IconButton(
+                  key: const ValueKey('plan_next_day'),
+                  onPressed: () =>
+                      widget.onDateChanged(addCalendarDays(selected, 1)),
+                  tooltip: 'Día siguiente',
+                  icon: const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: 14),
           StreamBuilder<List<Habit>>(
             stream: _habitsStream,
@@ -303,6 +377,199 @@ class _PlanScreenState extends State<PlanScreen> {
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthlyCalendarCard extends StatelessWidget {
+  const _MonthlyCalendarCard({
+    required this.displayedMonth,
+    required this.selectedDate,
+    required this.today,
+    required this.monthTasks,
+    required this.onPrevMonth,
+    required this.onNextMonth,
+    required this.onSelectDate,
+  });
+
+  final DateTime displayedMonth;
+  final DateTime selectedDate;
+  final DateTime today;
+  final List<Task> monthTasks;
+  final VoidCallback onPrevMonth;
+  final VoidCallback onNextMonth;
+  final ValueChanged<DateTime> onSelectDate;
+
+  static const _headers = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+  @override
+  Widget build(BuildContext context) {
+    final firstDay = DateTime(displayedMonth.year, displayedMonth.month, 1);
+    final daysInMonth = DateTime(
+      displayedMonth.year,
+      displayedMonth.month + 1,
+      0,
+    ).day;
+    final leadingBlanks = firstDay.weekday - 1;
+    final totalCells = ((leadingBlanks + daysInMonth + 6) ~/ 7) * 7;
+
+    // Mapa día -> true si tiene al menos una tarea Clave (10), false si solo tiene tareas 1..9.
+    final dayIndicator = <int, bool>{};
+    for (final task in monthTasks) {
+      final d = task.scheduledDate;
+      if (d == null ||
+          d.year != displayedMonth.year ||
+          d.month != displayedMonth.month) {
+        continue;
+      }
+      final currentIsKey = dayIndicator[d.day] ?? false;
+      dayIndicator[d.day] = currentIsKey || task.importance == 10;
+    }
+
+    return Container(
+      key: const ValueKey('plan_monthly_calendar'),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadii.mdAll,
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const ValueKey('plan_prev_month'),
+                onPressed: onPrevMonth,
+                tooltip: 'Mes anterior',
+                icon: const Icon(
+                  Icons.chevron_left,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  formatMonthYearEs(displayedMonth),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('plan_next_month'),
+                onPressed: onNextMonth,
+                tooltip: 'Mes siguiente',
+                icon: const Icon(
+                  Icons.chevron_right,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (final h in _headers)
+                Expanded(
+                  child: Text(
+                    h,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (var row = 0; row < totalCells ~/ 7; row++)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                children: [
+                  for (var col = 0; col < 7; col++)
+                    Expanded(
+                      child: Builder(
+                        builder: (context) {
+                          final cellIndex = row * 7 + col;
+                          final dayNumber = cellIndex - leadingBlanks + 1;
+                          if (dayNumber < 1 || dayNumber > daysInMonth) {
+                            return const SizedBox(height: 40);
+                          }
+                          final date = DateTime(
+                            displayedMonth.year,
+                            displayedMonth.month,
+                            dayNumber,
+                          );
+                          final isSelected = isSameCalendarDay(
+                            date,
+                            selectedDate,
+                          );
+                          final isToday = isSameCalendarDay(date, today);
+                          final hasTask = dayIndicator.containsKey(dayNumber);
+                          final hasKeyTask = dayIndicator[dayNumber] == true;
+
+                          return InkWell(
+                            key: ValueKey(
+                              'plan_month_day_${formatDateOnly(date)}',
+                            ),
+                            borderRadius: AppRadii.smAll,
+                            onTap: () => onSelectDate(date),
+                            child: Container(
+                              height: 40,
+                              margin: const EdgeInsets.all(1),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.secondary
+                                    : Colors.transparent,
+                                borderRadius: AppRadii.smAll,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.accent
+                                      : (isToday
+                                            ? AppColors.secondary
+                                            : Colors.transparent),
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '$dayNumber',
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? AppColors.textPrimary
+                                          : (isToday
+                                                ? AppColors.accent
+                                                : AppColors.textPrimary),
+                                      fontSize: 13,
+                                      fontWeight: isSelected || isToday
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: hasTask
+                                          ? (hasKeyTask
+                                                ? AppColors.accent
+                                                : AppColors.secondary)
+                                          : Colors.transparent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );

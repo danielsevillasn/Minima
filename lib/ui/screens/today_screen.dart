@@ -32,11 +32,13 @@ class TodayScreen extends StatefulWidget {
     required this.database,
     required this.nowProvider,
     required this.onEditTask,
+    required this.onGoToHabits,
   });
 
   final AppDatabase database;
   final DateTime Function() nowProvider;
   final ValueChanged<Task> onEditTask;
+  final VoidCallback onGoToHabits;
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -170,10 +172,7 @@ class _TodayScreenState extends State<TodayScreen> {
               if (scheduled.isEmpty) {
                 return _EmptyHabitsPrompt(
                   hasAnyHabit: allActive.isNotEmpty,
-                  onAddHabit: () => showQuickHabitSheet(
-                    context,
-                    habitRepository: _habitRepo,
-                  ),
+                  onGoToHabits: widget.onGoToHabits,
                 );
               }
 
@@ -259,11 +258,11 @@ class _TodayScreenState extends State<TodayScreen> {
 class _EmptyHabitsPrompt extends StatelessWidget {
   const _EmptyHabitsPrompt({
     required this.hasAnyHabit,
-    required this.onAddHabit,
+    required this.onGoToHabits,
   });
 
   final bool hasAnyHabit;
-  final VoidCallback onAddHabit;
+  final VoidCallback onGoToHabits;
 
   @override
   Widget build(BuildContext context) {
@@ -288,13 +287,13 @@ class _EmptyHabitsPrompt extends StatelessWidget {
           ),
           if (!hasAnyHabit)
             TextButton(
-              key: const ValueKey('quick_add_habit_button'),
-              onPressed: onAddHabit,
+              key: const ValueKey('go_to_habits_button'),
+              onPressed: onGoToHabits,
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.accent,
                 minimumSize: const Size(48, 40),
               ),
-              child: const Text('Añadir'),
+              child: const Text('Ir a Hábitos'),
             ),
         ],
       ),

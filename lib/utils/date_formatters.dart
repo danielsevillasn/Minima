@@ -22,6 +22,20 @@ const _monthsShort = [
   'nov',
   'dic',
 ];
+const _monthsFull = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
 
 bool isSameCalendarDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -34,6 +48,23 @@ String weekdayShortEs(DateTime date) => _weekdaysShort[date.weekday - 1];
 String weekdayFullEs(DateTime date) => _weekdaysFull[date.weekday - 1];
 
 String monthShortEs(DateTime date) => _monthsShort[date.month - 1];
+
+/// Ejemplo: `Enero 2027`.
+String formatMonthYearEs(DateTime date) =>
+    '${_monthsFull[date.month - 1]} ${date.year}';
+
+/// Etiqueta legible para la máscara semanal de 7 bits (bit 0 = lunes .. bit 6 = domingo).
+String formatFrequencyMaskEs(int mask) {
+  if ((mask & 127) == 127) return 'Todos los días';
+  if ((mask & 127) == 31) return 'Lun–Vie';
+  if ((mask & 127) == 96) return 'Fines de semana';
+  const initials = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  final active = <String>[];
+  for (var i = 0; i < 7; i++) {
+    if ((mask & (1 << i)) != 0) active.add(initials[i]);
+  }
+  return active.isEmpty ? 'Sin días' : active.join(' · ');
+}
 
 /// Ejemplo: `Viernes, 1 ene`.
 String formatLongDayEs(DateTime date) =>

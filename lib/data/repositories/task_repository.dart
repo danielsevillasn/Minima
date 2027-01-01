@@ -48,17 +48,25 @@ class TaskRepository {
     status: status,
   ).watch();
 
-  Future<List<Task>> getInDateRange(DateTime start, DateTime end) {
+  Future<List<Task>> getInDateRange(DateTime start, DateTime end) =>
+      _queryInDateRange(start, end).get();
+
+  Stream<List<Task>> watchInDateRange(DateTime start, DateTime end) =>
+      _queryInDateRange(start, end).watch();
+
+  SimpleSelectStatement<$TasksTable, Task> _queryInDateRange(
+    DateTime start,
+    DateTime end,
+  ) {
     final from = formatDateOnly(start);
     final to = formatDateOnly(end);
-    return (_db.select(_db.tasks)
-          ..where(
-            (t) =>
-                t.scheduledDate.isBiggerOrEqualValue(from) &
-                t.scheduledDate.isSmallerOrEqualValue(to),
-          )
-          ..orderBy(_priorityOrder))
-        .get();
+    return _db.select(_db.tasks)
+      ..where(
+        (t) =>
+            t.scheduledDate.isBiggerOrEqualValue(from) &
+            t.scheduledDate.isSmallerOrEqualValue(to),
+      )
+      ..orderBy(_priorityOrder);
   }
 
   Future<bool> update(TasksCompanion entry) {

@@ -16,6 +16,7 @@ Future<bool?> showTaskFormSheet(
   required AppDatabase database,
   Task? initialTask,
   DateTime? initialDate,
+  int? initialContainerId,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -29,6 +30,7 @@ Future<bool?> showTaskFormSheet(
       database: database,
       initialTask: initialTask,
       initialDate: initialDate,
+      initialContainerId: initialContainerId,
     ),
   );
 }
@@ -39,11 +41,13 @@ class TaskFormSheet extends StatefulWidget {
     required this.database,
     this.initialTask,
     this.initialDate,
+    this.initialContainerId,
   });
 
   final AppDatabase database;
   final Task? initialTask;
   final DateTime? initialDate;
+  final int? initialContainerId;
 
   @override
   State<TaskFormSheet> createState() => _TaskFormSheetState();
@@ -81,7 +85,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
         : (widget.initialDate != null ? normalizeDate(widget.initialDate!) : null);
     _dueAt = task?.dueAt;
     _iconKey = task?.iconKey ?? AppIcons.task;
-    _containerId = task?.containerId;
+    _containerId = task != null ? task.containerId : widget.initialContainerId;
 
     _loadContainers();
   }
@@ -205,9 +209,11 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-        child: Column(
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -422,6 +428,7 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

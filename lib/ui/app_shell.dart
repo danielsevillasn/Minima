@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/minima_logo.dart';
 import '../widgets/task_form_sheet.dart';
-import 'screens/areas_placeholder_screen.dart';
+import 'screens/areas_screen.dart';
 import 'screens/plan_screen.dart';
 import 'screens/today_screen.dart';
 
@@ -30,6 +30,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+  AreasModule _areasModule = AreasModule.studies;
   late DateTime _plannedDate;
 
   static const _destinations = [
@@ -45,6 +46,13 @@ class _AppShellState extends State<AppShell> {
   }
 
   bool get _showGlobalFab => _selectedIndex == 0 || _selectedIndex == 2;
+
+  void _openHabitsModule() {
+    setState(() {
+      _areasModule = AreasModule.habits;
+      _selectedIndex = 1;
+    });
+  }
 
   Future<void> _openCreateTask() {
     final initialDate = _selectedIndex == 2
@@ -73,8 +81,14 @@ class _AppShellState extends State<AppShell> {
           database: widget.database,
           nowProvider: widget.nowProvider,
           onEditTask: _openEditTask,
+          onGoToHabits: _openHabitsModule,
         ),
-        const AreasPlaceholderScreen(),
+        AreasScreen(
+          database: widget.database,
+          selectedModule: _areasModule,
+          onModuleChanged: (module) => setState(() => _areasModule = module),
+          nowProvider: widget.nowProvider,
+        ),
         PlanScreen(
           database: widget.database,
           selectedDate: _plannedDate,

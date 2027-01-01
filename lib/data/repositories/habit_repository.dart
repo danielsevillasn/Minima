@@ -95,6 +95,18 @@ class HabitRepository {
     DateTime start,
     DateTime end, {
     int? habitId,
+  }) => _queryLogsInRange(start, end, habitId: habitId).get();
+
+  Stream<List<HabitLog>> watchLogsInRange(
+    DateTime start,
+    DateTime end, {
+    int? habitId,
+  }) => _queryLogsInRange(start, end, habitId: habitId).watch();
+
+  SimpleSelectStatement<$HabitLogsTable, HabitLog> _queryLogsInRange(
+    DateTime start,
+    DateTime end, {
+    int? habitId,
   }) {
     final from = formatDateOnly(start);
     final to = formatDateOnly(end);
@@ -108,7 +120,7 @@ class HabitRepository {
       query.where((l) => l.habitId.equals(habitId));
     }
     query.orderBy([(l) => OrderingTerm.asc(l.logDate)]);
-    return query.get();
+    return query;
   }
 
   SimpleSelectStatement<$HabitsTable, Habit> _queryAll({
