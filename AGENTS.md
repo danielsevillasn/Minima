@@ -8,7 +8,7 @@
 
 ## 2. Stack aprobado
 - **UI y lógica:** Flutter (Dart).
-- **Base de datos local:** SQLite con `drift` (`drift_flutter` + `sqlite3_flutter_libs`).
+- **Base de datos local:** SQLite con `drift` (`drift_flutter` + `sqlite3 vía Native Assets`).
 - **Iconos propios:** `flutter_svg` (prohibido usar emojis del sistema en la UI principal).
 - **Notificaciones locales:** `flutter_local_notifications` + `timezone`.
 - **Exportación e importación:** `share_plus`, `file_picker`, `path_provider`.

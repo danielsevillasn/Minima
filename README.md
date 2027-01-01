@@ -25,7 +25,7 @@ Diseñada combinando la captura ágil de Google Tasks, el seguimiento de hábito
 ## Hoja de ruta
 
 - [x] Estructura base del proyecto, identidad visual y especificaciones (`AGENTS.md`)
-- [ ] **Fase 1:** Capa de datos SQLite (`Drift`), motor de rachas y tests unitarios
+- [x] **Fase 1:** Capa de datos SQLite (`Drift`), motor de rachas y tests unitarios
 - [ ] **Fase 2:** Tema oscuro (`#0F0F0F` / `#5DD62C`), set propio de iconos SVG y logo nativo
 - [ ] **Fase 3:** Pantallas `Hoy`, `Áreas` (con Kanban y gráficos de hábitos) y `Planificar`
 - [ ] **Fase 4:** Notificaciones nativas exactas y exportadores (`.json` y `.md`)
