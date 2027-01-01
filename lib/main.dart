@@ -1,121 +1,175 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/database/app_database.dart';
+import 'data/repositories/settings_repository.dart';
+import 'theme/app_theme.dart';
+import 'widgets/app_icons.dart';
+import 'widgets/importance_badge.dart';
+import 'widgets/minima_logo.dart';
+import 'widgets/streak_indicator.dart';
+
 void main() {
-  runApp(const MyApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  final database = AppDatabase();
+  runApp(MinimaApp(database: database));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MinimaApp extends StatelessWidget {
+  const MinimaApp({super.key, required this.database});
 
-  // This widget is the root of your application.
+  final AppDatabase database;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'Mínima',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.dark,
+      home: _VisualSystemPreviewPage(database: database),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+/// Pantalla base mínima de verificación para la Fase 2 (tema, badges, racha y 14 SVGs).
+class _VisualSystemPreviewPage extends StatefulWidget {
+  const _VisualSystemPreviewPage({required this.database});
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+  final AppDatabase database;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<_VisualSystemPreviewPage> createState() =>
+      _VisualSystemPreviewPageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _VisualSystemPreviewPageState extends State<_VisualSystemPreviewPage> {
+  late final Future<AppSetting> _settingsFuture;
+  final Set<String> _completedIcons = {AppIcons.check, AppIcons.streak};
 
-  void _incrementCounter() {
+  @override
+  void initState() {
+    super.initState();
+    _settingsFuture = SettingsRepository(widget.database).get();
+  }
+
+  void _toggleIcon(String key) {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      if (!_completedIcons.add(key)) {
+        _completedIcons.remove(key);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            const Text('You have pushed the button this many times:'),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [
+                MinimaLogo(size: 36, showWordmark: true),
+                StreakIndicator(days: 14, disciplinePercent: 93),
+              ],
+            ),
+            const SizedBox(height: 12),
+            FutureBuilder<AppSetting>(
+              future: _settingsFuture,
+              builder: (context, snapshot) {
+                final statusText = snapshot.hasData
+                    ? 'SQLite v${widget.database.schemaVersion} · umbral ${(snapshot.data!.streakThreshold * 100).round()} %'
+                    : 'Inicializando SQLite local…';
+                return Text(statusText, style: textTheme.bodySmall);
+              },
+            ),
+            const SizedBox(height: 20),
+            Text('ESCALA DE IMPORTANCIA', style: textTheme.labelSmall),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: AppRadii.mdAll,
+                border: Border.all(color: AppColors.borderSubtle),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  ImportanceBadge(importance: 10),
+                  ImportanceBadge(importance: 8),
+                  ImportanceBadge(importance: 3),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
             Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+              'ICONOS SVG (${AppIcons.allKeys.length})',
+              style: textTheme.labelSmall,
+            ),
+            const SizedBox(height: 10),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: AppIcons.allKeys.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.95,
+              ),
+              itemBuilder: (context, index) {
+                final key = AppIcons.allKeys[index];
+                final completed = _completedIcons.contains(key);
+                return Material(
+                  color: AppColors.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.mdAll,
+                    side: BorderSide(
+                      color: completed
+                          ? AppColors.secondary
+                          : AppColors.borderSubtle,
+                    ),
+                  ),
+                  child: InkWell(
+                    borderRadius: AppRadii.mdAll,
+                    onTap: () => _toggleIcon(key),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AppIcon(
+                            key,
+                            size: 24,
+                            color: completed
+                                ? AppColors.accent
+                                : AppColors.textPrimary,
+                            semanticsLabel: key,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: completed
+                                  ? AppColors.accent
+                                  : AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
       ),
     );
   }
