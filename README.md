@@ -28,8 +28,8 @@ Diseñada combinando la captura ágil de Google Tasks, el seguimiento de hábito
 - [x] **Fase 1:** Capa de datos SQLite (`Drift`), motor de rachas y tests unitarios
 - [x] **Fase 2:** Tema oscuro (`#0F0F0F` / `#5DD62C`), set propio de iconos SVG y logo nativo
 - [x] **Fase 3:** Pantallas `Hoy`, `Áreas` (con Kanban y gráficos de hábitos) y `Planificar`
-- [ ] **Fase 4:** Notificaciones nativas exactas y exportadores (`.json` y `.md`)
-- [ ] **Fase 5:** Optimización de APK (`split-per-abi`, R8) y validación en dispositivo real
+- [x] **Fase 4:** Notificaciones nativas exactas y exportadores (`.json` y `.md`)
+- [x] **Fase 5:** Optimización de APK (`split-per-abi`, R8) y validación en dispositivo real
 - [ ] **Fase 6:** Layout adaptativo para Windows (`NavigationRail` y Kanban en columnas paralelas)
 
 ## Ejecución en local
@@ -38,3 +38,14 @@ Diseñada combinando la captura ágil de Google Tasks, el seguimiento de hábito
 flutter pub get
 flutter test
 flutter run
+```
+
+## Compilación Release (Android)
+
+El perfil `release` aplica minificación R8 (`isMinifyEnabled`), reducción de recursos (`isShrinkResources`), reglas ProGuard para `flutter_local_notifications`/SQLite y firma condicional mediante `android/key.properties` (con fallback a clave `debug` si no existe).
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+- APK recomendado para móviles `ARM64` (p. ej. Galaxy S25 FE): `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (**20.6 MB**, `21,598,057` bytes).
