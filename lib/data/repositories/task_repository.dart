@@ -1,18 +1,25 @@
 import 'package:drift/drift.dart';
 
+import '../../services/notification_service.dart';
 import '../database/app_database.dart';
 import '../database/converters.dart';
 
 class TaskRepository {
-  TaskRepository(this._db);
+  TaskRepository(this._db, {this.notifications});
 
   final AppDatabase _db;
+  final NotificationService? notifications;
 
-  Future<int> create(TasksCompanion entry) {
+  Future<int> create(TasksCompanion entry) async {
     if (entry.importance.present) {
       RangeError.checkValueInInterval(entry.importance.value, 1, 10, 'importance');
     }
-    return _db.into(_db.tasks).insert(entry);
+    final id = await _db.into(_db.tasks).insert(entry);
+    final created = await getById(id);
+    if (created != null) {
+      await notifications?.syncTaskAlert(created);
+    }
+    return id;
   }
 
   Future<Task?> getById(int id) =>
@@ -69,32 +76,47 @@ class TaskRepository {
       ..orderBy(_priorityOrder);
   }
 
-  Future<bool> update(TasksCompanion entry) {
+  Future<bool> update(TasksCompanion entry) async {
     assert(entry.id.present, 'Task id is required for update');
     if (entry.importance.present) {
       RangeError.checkValueInInterval(entry.importance.value, 1, 10, 'importance');
     }
-    return (_db.update(_db.tasks)..where((t) => t.id.equals(entry.id.value)))
-        .write(entry)
-        .then((rows) => rows > 0);
+    final rows = await (_db.update(_db.tasks)
+          ..where((t) => t.id.equals(entry.id.value)))
+        .write(entry);
+    if (rows > 0) {
+      final updated = await getById(entry.id.value);
+      if (updated != null) {
+        await notifications?.syncTaskAlert(updated);
+      }
+      return true;
+    }
+    return false;
   }
 
   Future<bool> updateKanbanStatus(
     int id,
     KanbanStatus status, {
     DateTime? now,
-  }) {
+  }) async {
     final completedAt = status == KanbanStatus.done
         ? (now ?? DateTime.now())
         : null;
-    return (_db.update(_db.tasks)..where((t) => t.id.equals(id)))
+    final rows = await (_db.update(_db.tasks)..where((t) => t.id.equals(id)))
         .write(
           TasksCompanion(
             kanbanStatus: Value(status),
             completedAt: Value(completedAt),
           ),
-        )
-        .then((rows) => rows > 0);
+        );
+    if (rows > 0) {
+      final updated = await getById(id);
+      if (updated != null) {
+        await notifications?.syncTaskAlert(updated);
+      }
+      return true;
+    }
+    return false;
   }
 
   Future<bool> setCompleted(int id, {required bool completed, DateTime? now}) =>
@@ -104,8 +126,15 @@ class TaskRepository {
         now: now,
       );
 
-  Future<int> delete(int id) =>
-      (_db.delete(_db.tasks)..where((t) => t.id.equals(id))).go();
+  Future<int> delete(int id) async {
+    final deleted = await (_db.delete(_db.tasks)
+          ..where((t) => t.id.equals(id)))
+        .go();
+    if (deleted > 0) {
+      await notifications?.cancelTaskAlert(id);
+    }
+    return deleted;
+  }
 
   SimpleSelectStatement<$TasksTable, Task> _queryForDate(DateTime date) {
     final day = formatDateOnly(date);

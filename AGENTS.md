@@ -63,7 +63,7 @@ Barra inferior fija con **3 pestañas** (`Hoy`, `Áreas`, `Planificar`).
 - **Notificaciones Android:** Permisos `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM` y `RECEIVE_BOOT_COMPLETED`.
   - Recordatorio matutino diario configurable para abrir la app.
   - Al crear, editar o completar una tarea: si `importance == 10`, no está completada y `due_at - 2h > ahora`, programar aviso exacto 2 horas antes usando el `id` de la tarea; en caso contrario, cancelar cualquier aviso previo de ese `id`.
-- **Backup integral (`.json`):** Exporta e importa todas las tablas con `schema_version: 1` para portabilidad entre dispositivos.
+- **Backup integral (`.json`):** Exporta e importa todas las tablas con `schema_version: 2` para portabilidad entre dispositivos.
 - **Exportador Markdown por Estudio/Proyecto:** Genera un `.md` estructurado con metadatos, progreso, notas y tareas agrupadas por columna Kanban (`En proceso`, `Por hacer`, `Finalizado`), prioridad, fecha límite y descripción, listo para pasarlo a un agente IA.
 
 ## 7. Verificación y flujo Git

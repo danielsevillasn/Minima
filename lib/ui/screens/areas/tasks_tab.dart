@@ -4,6 +4,7 @@ import '../../../data/database/app_database.dart';
 import '../../../data/database/converters.dart';
 import '../../../data/repositories/container_repository.dart';
 import '../../../data/repositories/task_repository.dart';
+import '../../../services/notification_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/date_formatters.dart';
 import '../../../widgets/app_icons.dart';
@@ -19,10 +20,12 @@ class TasksTab extends StatefulWidget {
   const TasksTab({
     super.key,
     required this.database,
+    required this.notifications,
     required this.nowProvider,
   });
 
   final AppDatabase database;
+  final NotificationService notifications;
   final DateTime Function() nowProvider;
 
   @override
@@ -44,7 +47,10 @@ class _TasksTabState extends State<TasksTab> {
   @override
   void initState() {
     super.initState();
-    _taskRepo = TaskRepository(widget.database);
+    _taskRepo = TaskRepository(
+      widget.database,
+      notifications: widget.notifications,
+    );
     _containerRepo = ContainerRepository(widget.database);
     _tasksStream = _taskRepo.watchAll();
     _containersStream = _containerRepo.watchAll(includeArchived: true);
@@ -125,6 +131,7 @@ class _TasksTabState extends State<TasksTab> {
                         context,
                         database: widget.database,
                         initialDate: normalizeDate(widget.nowProvider()),
+                        notifications: widget.notifications,
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.accent,
@@ -296,6 +303,7 @@ class _TasksTabState extends State<TasksTab> {
                         context,
                         database: widget.database,
                         initialTask: filtered[i],
+                        notifications: widget.notifications,
                       ),
                     ),
                   ],

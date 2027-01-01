@@ -8,12 +8,14 @@ import '../../data/repositories/habit_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/task_repository.dart';
 import '../../domain/services/streak_service.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/date_formatters.dart';
 import '../../widgets/app_icons.dart';
 import '../../widgets/habit_carousel_card.dart';
 import '../../widgets/habit_timer_sheet.dart';
 import '../../widgets/minima_logo.dart';
+import '../../widgets/settings_sheet.dart';
 import '../../widgets/streak_detail_sheet.dart';
 import '../../widgets/streak_indicator.dart';
 import '../../widgets/task_tile.dart';
@@ -36,12 +38,14 @@ class TodayScreen extends StatefulWidget {
   const TodayScreen({
     super.key,
     required this.database,
+    required this.notifications,
     required this.nowProvider,
     required this.onEditTask,
     required this.onGoToHabits,
   });
 
   final AppDatabase database;
+  final NotificationService notifications;
   final DateTime Function() nowProvider;
   final ValueChanged<Task> onEditTask;
   final VoidCallback onGoToHabits;
@@ -69,7 +73,10 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   void initState() {
     super.initState();
-    _taskRepo = TaskRepository(widget.database);
+    _taskRepo = TaskRepository(
+      widget.database,
+      notifications: widget.notifications,
+    );
     _habitRepo = HabitRepository(widget.database);
     _containerRepo = ContainerRepository(widget.database);
     _settingsRepo = SettingsRepository(widget.database);
@@ -142,24 +149,48 @@ class _TodayScreenState extends State<TodayScreen> {
         children: [
           Row(
             children: [
-              const MinimaLogo(size: 32, showWordmark: true),
-              const Spacer(),
-              StreamBuilder<_DisciplineSnapshot>(
-                stream: _disciplineStream,
-                builder: (context, snapshot) {
-                  final data = snapshot.data;
-                  return StreakIndicator(
-                    days: data?.summary.currentStreak ?? 0,
-                    disciplinePercent: data?.todayHabitPercent,
-                    onTap: data == null
-                        ? null
-                        : () => showStreakDetailSheet(
-                            context,
-                            summary: data.summary,
-                            threshold: data.threshold,
-                          ),
-                  );
-                },
+              const MinimaLogo(size: 28, showWordmark: true),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: StreamBuilder<_DisciplineSnapshot>(
+                    stream: _disciplineStream,
+                    builder: (context, snapshot) {
+                      final data = snapshot.data;
+                      return StreakIndicator(
+                        days: data?.summary.currentStreak ?? 0,
+                        disciplinePercent: data?.todayHabitPercent,
+                        onTap: data == null
+                            ? null
+                            : () => showStreakDetailSheet(
+                                context,
+                                summary: data.summary,
+                                threshold: data.threshold,
+                              ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                key: const ValueKey('today_settings_button'),
+                onPressed: () => showSettingsSheet(
+                  context,
+                  database: widget.database,
+                  notifications: widget.notifications,
+                ),
+                tooltip: 'Ajustes',
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.surface,
+                  side: const BorderSide(color: AppColors.borderSubtle),
+                ),
+                icon: const AppIcon(
+                  AppIcons.settings,
+                  size: 18,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ],
           ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/database/converters.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_icons.dart';
 import 'areas/containers_tab.dart';
@@ -18,12 +19,14 @@ class AreasScreen extends StatelessWidget {
   const AreasScreen({
     super.key,
     required this.database,
+    required this.notifications,
     required this.selectedModule,
     required this.onModuleChanged,
     required this.nowProvider,
   });
 
   final AppDatabase database;
+  final NotificationService notifications;
   final AreasModule selectedModule;
   final ValueChanged<AreasModule> onModuleChanged;
   final DateTime Function() nowProvider;
@@ -78,12 +81,14 @@ class AreasScreen extends StatelessWidget {
               AreasModule.studies => ContainersTab(
                 key: const ValueKey('areas_body_studies'),
                 database: database,
+                notifications: notifications,
                 type: ContainerType.study,
                 nowProvider: nowProvider,
               ),
               AreasModule.projects => ContainersTab(
                 key: const ValueKey('areas_body_projects'),
                 database: database,
+                notifications: notifications,
                 type: ContainerType.project,
                 nowProvider: nowProvider,
               ),
@@ -95,6 +100,7 @@ class AreasScreen extends StatelessWidget {
               AreasModule.tasks => TasksTab(
                 key: const ValueKey('areas_body_tasks'),
                 database: database,
+                notifications: notifications,
                 nowProvider: nowProvider,
               ),
             },

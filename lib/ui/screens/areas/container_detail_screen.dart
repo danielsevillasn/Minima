@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/database/app_database.dart';
@@ -6,6 +7,8 @@ import '../../../data/database/converters.dart';
 import '../../../data/repositories/container_repository.dart';
 import '../../../data/repositories/task_repository.dart';
 import '../../../domain/services/progress_service.dart';
+import '../../../services/markdown_export_service.dart';
+import '../../../services/notification_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/date_formatters.dart';
 import '../../../widgets/app_icons.dart';
@@ -18,11 +21,13 @@ class ContainerDetailScreen extends StatefulWidget {
   const ContainerDetailScreen({
     super.key,
     required this.database,
+    required this.notifications,
     required this.containerId,
     required this.nowProvider,
   });
 
   final AppDatabase database;
+  final NotificationService notifications;
   final int containerId;
   final DateTime Function() nowProvider;
 
@@ -32,6 +37,7 @@ class ContainerDetailScreen extends StatefulWidget {
 
 class _ContainerDetailScreenState extends State<ContainerDetailScreen> {
   static const _progressService = ProgressService();
+  static const _markdownService = MarkdownExportService();
 
   late final ContainerRepository _containerRepo;
   late final TaskRepository _taskRepo;
@@ -57,7 +63,10 @@ class _ContainerDetailScreenState extends State<ContainerDetailScreen> {
   void initState() {
     super.initState();
     _containerRepo = ContainerRepository(widget.database);
-    _taskRepo = TaskRepository(widget.database);
+    _taskRepo = TaskRepository(
+      widget.database,
+      notifications: widget.notifications,
+    );
     _containerStream = (widget.database.select(
       widget.database.containers,
     )..where((c) => c.id.equals(widget.containerId))).watchSingleOrNull();
@@ -95,6 +104,90 @@ class _ContainerDetailScreenState extends State<ContainerDetailScreen> {
       const SnackBar(
         content: Text('Notas guardadas'),
         duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _openExportSheet(ContainerItem item, List<Task> tasks) {
+    final md = _markdownService.generateMarkdown(
+      container: item,
+      tasks: tasks,
+    );
+    return showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.lg)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Exportar para agente (.md)',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const ValueKey('export_md_share_button'),
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  await _markdownService.exportAndShare(
+                    container: item,
+                    tasks: tasks,
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: AppColors.background,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.mdAll,
+                  ),
+                ),
+                icon: const Icon(Icons.ios_share, size: 18),
+                label: Text(
+                  'Compartir ${_markdownService.fileNameFor(item)}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('export_md_copy_button'),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: md));
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Markdown copiado al portapapeles'),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  side: const BorderSide(color: AppColors.borderStrong),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.mdAll,
+                  ),
+                ),
+                icon: const Icon(Icons.copy_outlined, size: 18),
+                label: const Text(
+                  'Copiar Markdown',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -157,6 +250,16 @@ class _ContainerDetailScreenState extends State<ContainerDetailScreen> {
                 ),
                 actions: [
                   IconButton(
+                    key: const ValueKey('detail_export_md_button'),
+                    onPressed: () => _openExportSheet(item, tasks),
+                    tooltip: 'Exportar Markdown',
+                    icon: const AppIcon(
+                      AppIcons.notes,
+                      size: 20,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                  IconButton(
                     key: const ValueKey('detail_edit_container_button'),
                     onPressed: () => showContainerFormSheet(
                       context,
@@ -176,6 +279,7 @@ class _ContainerDetailScreenState extends State<ContainerDetailScreen> {
                         database: widget.database,
                         initialDate: normalizeDate(widget.nowProvider()),
                         initialContainerId: item.id,
+                        notifications: widget.notifications,
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.accent,
@@ -284,6 +388,7 @@ class _ContainerDetailScreenState extends State<ContainerDetailScreen> {
                         context,
                         database: widget.database,
                         initialTask: task,
+                        notifications: widget.notifications,
                       ),
                     ),
                   ),
@@ -334,6 +439,7 @@ class _ContainerDetailScreenState extends State<ContainerDetailScreen> {
                         context,
                         database: widget.database,
                         initialTask: task,
+                        notifications: widget.notifications,
                       ),
                     ),
                   );

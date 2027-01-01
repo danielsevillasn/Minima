@@ -19,6 +19,7 @@ abstract final class AppIcons {
   static const String calendar = 'calendar';
   static const String clock = 'clock';
   static const String notes = 'notes';
+  static const String settings = 'settings';
 
   static const Map<String, String> _registry = {
     book: 'assets/icons/book.svg',
@@ -35,6 +36,7 @@ abstract final class AppIcons {
     calendar: 'assets/icons/calendar.svg',
     clock: 'assets/icons/clock.svg',
     notes: 'assets/icons/notes.svg',
+    settings: 'assets/icons/settings.svg',
   };
 
   static const List<String> allKeys = [
@@ -52,6 +54,7 @@ abstract final class AppIcons {
     calendar,
     clock,
     notes,
+    settings,
   ];
 
   /// Devuelve la ruta del asset SVG; si `iconKey` no existe usa `task` como respaldo seguro.

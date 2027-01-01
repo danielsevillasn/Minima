@@ -5,6 +5,7 @@ import '../../../data/database/converters.dart';
 import '../../../data/repositories/container_repository.dart';
 import '../../../data/repositories/task_repository.dart';
 import '../../../domain/services/progress_service.dart';
+import '../../../services/notification_service.dart';
 import '../../../theme/app_theme.dart';
 import '../../../utils/date_formatters.dart';
 import '../../../widgets/app_icons.dart';
@@ -16,11 +17,13 @@ class ContainersTab extends StatefulWidget {
   const ContainersTab({
     super.key,
     required this.database,
+    required this.notifications,
     required this.type,
     required this.nowProvider,
   });
 
   final AppDatabase database;
+  final NotificationService notifications;
   final ContainerType type;
   final DateTime Function() nowProvider;
 
@@ -75,6 +78,7 @@ class _ContainersTabState extends State<ContainersTab> {
       MaterialPageRoute<void>(
         builder: (_) => ContainerDetailScreen(
           database: widget.database,
+          notifications: widget.notifications,
           containerId: item.id,
           nowProvider: widget.nowProvider,
         ),

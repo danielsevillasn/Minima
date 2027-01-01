@@ -5,6 +5,7 @@ import '../../data/database/converters.dart';
 import '../../data/repositories/container_repository.dart';
 import '../../data/repositories/habit_repository.dart';
 import '../../data/repositories/task_repository.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/date_formatters.dart';
 import '../../widgets/app_icons.dart';
@@ -16,6 +17,7 @@ class PlanScreen extends StatefulWidget {
   const PlanScreen({
     super.key,
     required this.database,
+    required this.notifications,
     required this.selectedDate,
     required this.onDateChanged,
     required this.nowProvider,
@@ -23,6 +25,7 @@ class PlanScreen extends StatefulWidget {
   });
 
   final AppDatabase database;
+  final NotificationService notifications;
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateChanged;
   final DateTime Function() nowProvider;
@@ -49,7 +52,10 @@ class _PlanScreenState extends State<PlanScreen> {
   @override
   void initState() {
     super.initState();
-    _taskRepo = TaskRepository(widget.database);
+    _taskRepo = TaskRepository(
+      widget.database,
+      notifications: widget.notifications,
+    );
     _habitRepo = HabitRepository(widget.database);
     _containerRepo = ContainerRepository(widget.database);
     _habitsStream = _habitRepo.watchAll(activeOnly: true);
