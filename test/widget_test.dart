@@ -74,8 +74,8 @@ void main() {
   });
 
   group('AppIcons, MinimaLogo y StreakIndicator', () {
-    test('registers 14 SVG icons and falls back safely for unknown keys', () {
-      expect(AppIcons.allKeys, hasLength(14));
+    test('registers 15 SVG icons and falls back safely for unknown keys', () {
+      expect(AppIcons.allKeys, hasLength(15));
       for (final key in AppIcons.allKeys) {
         expect(AppIcons.contains(key), isTrue);
         expect(AppIcons.assetPath(key), 'assets/icons/$key.svg');
@@ -84,7 +84,7 @@ void main() {
       expect(AppIcons.assetPath('unknown_icon'), 'assets/icons/task.svg');
     });
 
-    testWidgets('renders MinimaLogo, StreakIndicator and all 14 SVGs cleanly', (
+    testWidgets('renders MinimaLogo, StreakIndicator and all 15 SVGs cleanly', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -112,8 +112,8 @@ void main() {
       expect(find.byType(MinimaLogo), findsOneWidget);
       expect(find.text('MÍNIMA'), findsOneWidget);
       expect(find.text('7 días · 100 %'), findsOneWidget);
-      expect(find.byType(AppIcon), findsNWidgets(15));
-      expect(find.byType(SvgPicture), findsNWidgets(16));
+      expect(find.byType(AppIcon), findsNWidgets(16));
+      expect(find.byType(SvgPicture), findsNWidgets(17));
       expect(tester.takeException(), isNull);
     });
   });

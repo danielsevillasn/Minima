@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/database/app_database.dart';
 import '../data/database/converters.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/minima_logo.dart';
@@ -18,10 +19,12 @@ class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     required this.database,
+    required this.notifications,
     this.nowProvider = DateTime.now,
   });
 
   final AppDatabase database;
+  final NotificationService notifications;
   final DateTime Function() nowProvider;
 
   @override
@@ -62,6 +65,7 @@ class _AppShellState extends State<AppShell> {
       context,
       database: widget.database,
       initialDate: initialDate,
+      notifications: widget.notifications,
     );
   }
 
@@ -70,6 +74,7 @@ class _AppShellState extends State<AppShell> {
       context,
       database: widget.database,
       initialTask: task,
+      notifications: widget.notifications,
     );
   }
 
@@ -79,18 +84,21 @@ class _AppShellState extends State<AppShell> {
       children: [
         TodayScreen(
           database: widget.database,
+          notifications: widget.notifications,
           nowProvider: widget.nowProvider,
           onEditTask: _openEditTask,
           onGoToHabits: _openHabitsModule,
         ),
         AreasScreen(
           database: widget.database,
+          notifications: widget.notifications,
           selectedModule: _areasModule,
           onModuleChanged: (module) => setState(() => _areasModule = module),
           nowProvider: widget.nowProvider,
         ),
         PlanScreen(
           database: widget.database,
+          notifications: widget.notifications,
           selectedDate: _plannedDate,
           onDateChanged: (date) =>
               setState(() => _plannedDate = normalizeDate(date)),

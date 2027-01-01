@@ -48,12 +48,16 @@ class StreakIndicator extends StatelessWidget {
                   color: active ? AppColors.accent : AppColors.textMuted,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  '$label$detail',
-                  style: TextStyle(
-                    color: active ? AppColors.textPrimary : AppColors.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    '$label$detail',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? AppColors.textPrimary : AppColors.textMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

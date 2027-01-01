@@ -5,6 +5,7 @@ import '../data/database/app_database.dart';
 import '../data/database/converters.dart';
 import '../data/repositories/container_repository.dart';
 import '../data/repositories/task_repository.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/date_formatters.dart';
 import 'app_icons.dart';
@@ -17,6 +18,7 @@ Future<bool?> showTaskFormSheet(
   Task? initialTask,
   DateTime? initialDate,
   int? initialContainerId,
+  NotificationService? notifications,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -31,6 +33,7 @@ Future<bool?> showTaskFormSheet(
       initialTask: initialTask,
       initialDate: initialDate,
       initialContainerId: initialContainerId,
+      notifications: notifications,
     ),
   );
 }
@@ -42,12 +45,14 @@ class TaskFormSheet extends StatefulWidget {
     this.initialTask,
     this.initialDate,
     this.initialContainerId,
+    this.notifications,
   });
 
   final AppDatabase database;
   final Task? initialTask;
   final DateTime? initialDate;
   final int? initialContainerId;
+  final NotificationService? notifications;
 
   @override
   State<TaskFormSheet> createState() => _TaskFormSheetState();
@@ -73,7 +78,10 @@ class _TaskFormSheetState extends State<TaskFormSheet> {
   @override
   void initState() {
     super.initState();
-    _taskRepo = TaskRepository(widget.database);
+    _taskRepo = TaskRepository(
+      widget.database,
+      notifications: widget.notifications,
+    );
     _containerRepo = ContainerRepository(widget.database);
 
     final task = widget.initialTask;
