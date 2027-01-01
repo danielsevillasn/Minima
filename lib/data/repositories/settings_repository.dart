@@ -29,4 +29,18 @@ class SettingsRepository {
     await (_db.update(_db.appSettings)..where((s) => s.id.equals(1)))
         .write(values.copyWith(id: const Value.absent()));
   }
+
+  Future<void> startHabitTimer(int habitId, DateTime startedAt) => update(
+    AppSettingsCompanion(
+      activeTimerHabitId: Value(habitId),
+      activeTimerStartedAt: Value(startedAt),
+    ),
+  );
+
+  Future<void> clearHabitTimer() => update(
+    const AppSettingsCompanion(
+      activeTimerHabitId: Value(null),
+      activeTimerStartedAt: Value(null),
+    ),
+  );
 }

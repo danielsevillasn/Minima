@@ -6,6 +6,9 @@ enum ContainerType { study, project }
 /// Estado de una tarea dentro del tablero Kanban.
 enum KanbanStatus { todo, inProgress, done }
 
+/// Modo de seguimiento de un hábito (`count` = repeticiones, `timer` = minutos mínimos).
+enum HabitTrackingMode { count, timer }
+
 /// Mapea [KanbanStatus] a los literales SQL definidos en AGENTS.md.
 class KanbanStatusConverter extends TypeConverter<KanbanStatus, String> {
   const KanbanStatusConverter();
@@ -61,3 +64,31 @@ String formatDateOnly(DateTime date) {
 /// Comprueba si un hábito está programado en [date] usando máscara de 7 bits (bit 0 = lunes .. bit 6 = domingo).
 bool isHabitScheduledOn(int frequencyMask, DateTime date) =>
     (frequencyMask & (1 << (date.weekday - 1))) != 0;
+
+/// Evalúa si un hábito está cumplido según su modo (`count` o `timer`).
+bool isHabitRequirementMet({
+  required HabitTrackingMode mode,
+  required int targetCount,
+  required int completedCount,
+  required int elapsedSeconds,
+}) {
+  return switch (mode) {
+    HabitTrackingMode.count => completedCount >= targetCount,
+    HabitTrackingMode.timer => elapsedSeconds >= targetCount * 60,
+  };
+}
+
+/// Progreso normalizado `0.0..1.0` de un hábito en un día.
+double habitProgressRatio({
+  required HabitTrackingMode mode,
+  required int targetCount,
+  required int completedCount,
+  required int elapsedSeconds,
+}) {
+  if (targetCount <= 0) return 0.0;
+  return switch (mode) {
+    HabitTrackingMode.count => (completedCount / targetCount).clamp(0.0, 1.0),
+    HabitTrackingMode.timer =>
+      (elapsedSeconds / (targetCount * 60)).clamp(0.0, 1.0),
+  };
+}

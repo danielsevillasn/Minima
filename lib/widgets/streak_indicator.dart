@@ -9,10 +9,12 @@ class StreakIndicator extends StatelessWidget {
     super.key,
     required this.days,
     this.disciplinePercent,
+    this.onTap,
   }) : assert(days >= 0);
 
   final int days;
   final int? disciplinePercent;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -21,34 +23,42 @@ class StreakIndicator extends StatelessWidget {
     final detail = disciplinePercent != null ? ' · $disciplinePercent %' : '';
 
     return Semantics(
+      button: onTap != null,
       label: 'Racha de disciplina: $label$detail',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
           borderRadius: AppRadii.pillAll,
-          border: Border.all(
+          side: BorderSide(
             color: active ? AppColors.secondary : AppColors.borderSubtle,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(
-              AppIcons.streak,
-              size: 15,
-              color: active ? AppColors.accent : AppColors.textMuted,
+        child: InkWell(
+          key: const ValueKey('streak_indicator_button'),
+          borderRadius: AppRadii.pillAll,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcon(
+                  AppIcons.streak,
+                  size: 15,
+                  color: active ? AppColors.accent : AppColors.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$label$detail',
+                  style: TextStyle(
+                    color: active ? AppColors.textPrimary : AppColors.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 6),
-            Text(
-              '$label$detail',
-              style: TextStyle(
-                color: active ? AppColors.textPrimary : AppColors.textMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

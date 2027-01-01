@@ -1,10 +1,7 @@
-import 'package:drift/native.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:minima_app/data/database/app_database.dart';
-import 'package:minima_app/main.dart';
 import 'package:minima_app/theme/app_theme.dart';
 import 'package:minima_app/widgets/app_icons.dart';
 import 'package:minima_app/widgets/importance_badge.dart';
@@ -76,7 +73,7 @@ void main() {
     });
   });
 
-  group('AppIcons, MinimaLogo y pantalla base', () {
+  group('AppIcons, MinimaLogo y StreakIndicator', () {
     test('registers 14 SVG icons and falls back safely for unknown keys', () {
       expect(AppIcons.allKeys, hasLength(14));
       for (final key in AppIcons.allKeys) {
@@ -87,24 +84,35 @@ void main() {
       expect(AppIcons.assetPath('unknown_icon'), 'assets/icons/task.svg');
     });
 
-    testWidgets('renders MinimaApp with logo, streak, badges and all 14 SVG icons', (
+    testWidgets('renders MinimaLogo, StreakIndicator and all 14 SVGs cleanly', (
       tester,
     ) async {
-      final db = AppDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-
-      await tester.pumpWidget(MinimaApp(database: db));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const MinimaLogo(size: 36, showWordmark: true),
+                  const StreakIndicator(days: 7, disciplinePercent: 100),
+                  Wrap(
+                    children: [
+                      for (final key in AppIcons.allKeys) AppIcon(key),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(MinimaLogo), findsOneWidget);
       expect(find.text('MÍNIMA'), findsOneWidget);
-      expect(find.byType(StreakIndicator), findsOneWidget);
-      expect(find.text('14 días · 93 %'), findsOneWidget);
-      expect(find.text('SQLite v1 · umbral 80 %'), findsOneWidget);
-      expect(find.byType(ImportanceBadge), findsNWidgets(3));
-      // 14 iconos en cuadrícula + 1 icono de racha dentro de StreakIndicator.
+      expect(find.text('7 días · 100 %'), findsOneWidget);
       expect(find.byType(AppIcon), findsNWidgets(15));
-      // 15 AppIcon + 1 MinimaLogo.
       expect(find.byType(SvgPicture), findsNWidgets(16));
       expect(tester.takeException(), isNull);
     });

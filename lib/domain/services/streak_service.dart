@@ -1,6 +1,9 @@
 import '../../data/database/app_database.dart';
 import '../../data/database/converters.dart';
 
+/// Estado diario dentro del historial de racha.
+enum DayStreakStatus { met, missed, rest, pending }
+
 /// Resultado de disciplina diaria para una fecha concreta.
 class DayDisciplineResult {
   const DayDisciplineResult({
@@ -11,6 +14,7 @@ class DayDisciplineResult {
     required this.keyTasksTotal,
     required this.keyTasksCompleted,
     required this.qualifies,
+    required this.status,
   });
 
   final DateTime date;
@@ -20,17 +24,39 @@ class DayDisciplineResult {
   final int keyTasksTotal;
   final int keyTasksCompleted;
   final bool qualifies;
+  final DayStreakStatus status;
 }
 
-/// Servicio puro para evaluar disciplina diaria y calcular la racha actual.
+/// Resumen completo de racha e historial de los últimos 30 días.
+class StreakSummary {
+  const StreakSummary({
+    required this.currentStreak,
+    required this.bestStreak,
+    required this.consecutiveMisses,
+    required this.todayResult,
+    required this.last30Days,
+  });
+
+  final int currentStreak;
+  final int bestStreak;
+  final int consecutiveMisses; // 0..2 días de gracia consumidos
+  final DayDisciplineResult todayResult;
+  final List<DayDisciplineResult> last30Days;
+}
+
+/// Servicio puro para evaluar disciplina diaria y calcular rachas.
 ///
-/// Regla de negocio (AGENTS.md): un día suma racha si cumple `>= threshold`
-/// (por defecto 80 %) de los hábitos diarios programados y el 100 % de las
-/// tareas nivel 10 de ese día. Si no hay tareas nivel 10, bastan los hábitos.
+/// Reglas de negocio (AGENTS.md):
+/// - Un día cumple si alcanza `>= threshold` (por defecto 80 %) de los hábitos
+///   programados y el 100 % de las tareas nivel 10 de ese día.
+/// - Tolerancia: 1 o 2 días consecutivos fallados no suman ni rompen la racha;
+///   la racha se reinicia a 0 solo con > 2 días consecutivos fallados (>= 3).
+/// - Los días sin hábitos programados ni tareas clave (`rest`) no penalizan.
 class StreakService {
   const StreakService();
 
   static const double defaultThreshold = 0.8;
+  static const int maxConsecutiveMisses = 2;
   static const double _epsilon = 1e-9;
 
   DayDisciplineResult evaluateDay({
@@ -39,12 +65,14 @@ class StreakService {
     required Iterable<HabitLog> logs,
     required Iterable<Task> tasks,
     double threshold = defaultThreshold,
+    DateTime? today,
   }) {
     final day = normalizeDate(date);
-    final countsByHabit = <int, int>{};
+    final normalizedToday = today != null ? normalizeDate(today) : null;
+    final logsByHabit = <int, HabitLog>{};
     for (final log in logs) {
       if (normalizeDate(log.logDate) == day) {
-        countsByHabit[log.habitId] = log.completedCount;
+        logsByHabit[log.habitId] = log;
       }
     }
 
@@ -57,18 +85,17 @@ class StreakService {
 
     return _evaluateIndexedDay(
       day: day,
+      isToday: normalizedToday != null && day == normalizedToday,
       activeHabits: habits.where((h) => h.active),
-      countsByHabit: countsByHabit,
+      logsByHabit: logsByHabit,
       keyTasks: keyTasks,
       threshold: threshold,
     );
   }
 
-  /// Calcula los días consecutivos de disciplina hasta [today].
-  ///
-  /// Si [today] aún no cumple la regla, evalúa desde ayer para no romper la
-  /// racha en curso antes de terminar el día.
-  int calculateCurrentStreak({
+  /// Calcula el resumen de racha (`currentStreak`, `bestStreak`, `consecutiveMisses`
+  /// en `0..2`) y el historial detallado de los últimos 30 días.
+  StreakSummary calculateSummary({
     required DateTime today,
     required Iterable<Habit> habits,
     required Iterable<HabitLog> logs,
@@ -78,13 +105,13 @@ class StreakService {
     final normalizedToday = normalizeDate(today);
     final activeHabits = habits.where((h) => h.active).toList();
 
-    final logsByDay = <DateTime, Map<int, int>>{};
+    final logsByDay = <DateTime, Map<int, HabitLog>>{};
     DateTime? earliest;
 
     for (final log in logs) {
       final day = normalizeDate(log.logDate);
       if (day.isAfter(normalizedToday)) continue;
-      (logsByDay[day] ??= {})[log.habitId] = log.completedCount;
+      (logsByDay[day] ??= {})[log.habitId] = log;
       if (earliest == null || day.isBefore(earliest)) earliest = day;
     }
 
@@ -97,32 +124,83 @@ class StreakService {
       if (earliest == null || day.isBefore(earliest)) earliest = day;
     }
 
-    if (earliest == null) return 0;
-
-    bool qualifiesOn(DateTime day) => _evaluateIndexedDay(
+    DayDisciplineResult eval(DateTime day) => _evaluateIndexedDay(
       day: day,
+      isToday: day == normalizedToday,
       activeHabits: activeHabits,
-      countsByHabit: logsByDay[day] ?? const {},
+      logsByHabit: logsByDay[day] ?? const {},
       keyTasks: keyTasksByDay[day] ?? const [],
       threshold: threshold,
-    ).qualifies;
+    );
 
-    var cursor = qualifiesOn(normalizedToday)
-        ? normalizedToday
-        : _previousDay(normalizedToday);
+    var currentStreak = 0;
+    var bestStreak = 0;
+    var consecutiveMisses = 0;
 
-    var streak = 0;
-    while (!cursor.isBefore(earliest) && qualifiesOn(cursor)) {
-      streak++;
-      cursor = _previousDay(cursor);
+    if (earliest != null) {
+      var cursor = earliest;
+      while (!cursor.isAfter(normalizedToday)) {
+        final result = eval(cursor);
+        switch (result.status) {
+          case DayStreakStatus.met:
+            currentStreak++;
+            consecutiveMisses = 0;
+            if (currentStreak > bestStreak) bestStreak = currentStreak;
+          case DayStreakStatus.missed:
+            if (currentStreak > 0) {
+              consecutiveMisses++;
+              if (consecutiveMisses > maxConsecutiveMisses) {
+                currentStreak = 0;
+                consecutiveMisses = 0;
+              }
+            }
+          case DayStreakStatus.rest:
+          case DayStreakStatus.pending:
+            break;
+        }
+        cursor = _nextDay(cursor);
+      }
     }
-    return streak;
+
+    final last30Days = <DayDisciplineResult>[];
+    for (var offset = -29; offset <= 0; offset++) {
+      final day = DateTime(
+        normalizedToday.year,
+        normalizedToday.month,
+        normalizedToday.day + offset,
+      );
+      last30Days.add(eval(day));
+    }
+
+    return StreakSummary(
+      currentStreak: currentStreak,
+      bestStreak: bestStreak,
+      consecutiveMisses: currentStreak == 0 ? 0 : consecutiveMisses,
+      todayResult: last30Days.last,
+      last30Days: last30Days,
+    );
   }
+
+  /// Devuelve el contador de racha actual aplicando la tolerancia de hasta 2 días fallados.
+  int calculateCurrentStreak({
+    required DateTime today,
+    required Iterable<Habit> habits,
+    required Iterable<HabitLog> logs,
+    required Iterable<Task> tasks,
+    double threshold = defaultThreshold,
+  }) => calculateSummary(
+    today: today,
+    habits: habits,
+    logs: logs,
+    tasks: tasks,
+    threshold: threshold,
+  ).currentStreak;
 
   DayDisciplineResult _evaluateIndexedDay({
     required DateTime day,
+    required bool isToday,
     required Iterable<Habit> activeHabits,
-    required Map<int, int> countsByHabit,
+    required Map<int, HabitLog> logsByHabit,
     required Iterable<Task> keyTasks,
     required double threshold,
   }) {
@@ -132,7 +210,13 @@ class StreakService {
     for (final habit in activeHabits) {
       if (!isHabitScheduledOn(habit.frequencyMask, day)) continue;
       scheduledHabits++;
-      if ((countsByHabit[habit.id] ?? 0) >= habit.targetCount) {
+      final log = logsByHabit[habit.id];
+      if (isHabitRequirementMet(
+        mode: habit.trackingMode,
+        targetCount: habit.targetCount,
+        completedCount: log?.completedCount ?? 0,
+        elapsedSeconds: log?.elapsedSeconds ?? 0,
+      )) {
         completedHabits++;
       }
     }
@@ -153,6 +237,18 @@ class StreakService {
     final habitsOk =
         scheduledHabits == 0 || (habitRate + _epsilon >= threshold);
     final keyTasksOk = keyTasksCompleted == keyTasksTotal;
+    final qualifies = hasWork && habitsOk && keyTasksOk;
+
+    final DayStreakStatus status;
+    if (!hasWork) {
+      status = DayStreakStatus.rest;
+    } else if (qualifies) {
+      status = DayStreakStatus.met;
+    } else if (isToday) {
+      status = DayStreakStatus.pending;
+    } else {
+      status = DayStreakStatus.missed;
+    }
 
     return DayDisciplineResult(
       date: day,
@@ -161,10 +257,10 @@ class StreakService {
       habitRate: habitRate,
       keyTasksTotal: keyTasksTotal,
       keyTasksCompleted: keyTasksCompleted,
-      qualifies: hasWork && habitsOk && keyTasksOk,
+      qualifies: qualifies,
+      status: status,
     );
   }
 
-  DateTime _previousDay(DateTime day) =>
-      DateTime(day.year, day.month, day.day - 1);
+  DateTime _nextDay(DateTime day) => DateTime(day.year, day.month, day.day + 1);
 }

@@ -27,7 +27,7 @@ Diseñada combinando la captura ágil de Google Tasks, el seguimiento de hábito
 - [x] Estructura base del proyecto, identidad visual y especificaciones (`AGENTS.md`)
 - [x] **Fase 1:** Capa de datos SQLite (`Drift`), motor de rachas y tests unitarios
 - [x] **Fase 2:** Tema oscuro (`#0F0F0F` / `#5DD62C`), set propio de iconos SVG y logo nativo
-- [ ] **Fase 3:** Pantallas `Hoy`, `Áreas` (con Kanban y gráficos de hábitos) y `Planificar`
+- [x] **Fase 3:** Pantallas `Hoy`, `Áreas` (con Kanban y gráficos de hábitos) y `Planificar`
 - [ ] **Fase 4:** Notificaciones nativas exactas y exportadores (`.json` y `.md`)
 - [ ] **Fase 5:** Optimización de APK (`split-per-abi`, R8) y validación en dispositivo real
 - [ ] **Fase 6:** Layout adaptativo para Windows (`NavigationRail` y Kanban en columnas paralelas)
